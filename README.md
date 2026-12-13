@@ -1,11 +1,41 @@
-# Riz Planner · Phase 2
+# Riz Planner · Phase 3A
 
 Open http://localhost:5173 and select **Manage areas** to create, edit, archive
 or restore areas. Names are trimmed, 1–80 characters and unique ignoring case,
 including archived names. Swipe the tabs horizontally on narrow screens.
-Home links and tabs use stored areas. The illustrated week, itinerary,
-deadlines, calendar and sample counts are fixed examples. They may still
-mention the original names. Theme preference stays in browser storage.
+Theme preference stays in browser storage.
+
+## Tasks and weekly planning
+
+For an existing installation, run the backend startup commands below.
+The migration runner applies 002_tasks.sql once and keeps existing areas.
+Restart FastAPI after upgrading. No new dependencies or seed data are needed.
+
+- **Add task** on Home lets you choose an active area. An area tab locks the
+  form to that area. Edit on Home to reassign a task. Titles are required
+  (up to 200 characters) and notes are optional (up to 5,000 characters).
+- Weeks run Monday through Sunday using the browser's local calendar.
+  Use the arrows or **This week**. In the editor, picking a date sets its
+  Monday as the week start. Changing weeks keeps the planned weekday.
+- **Planned day** controls when you intend to work on a task. Choose
+  **Weekly backlog** to clear it. **Due date** is independent and can be
+  outside the week. Upcoming due dates lists unfinished tasks due today
+  or later across all weeks in the current view.
+- Check a task to complete it or uncheck to reopen. The pencil edits it.
+  The trash button asks for confirmation before permanent deletion.
+- Archiving an area hides its tasks from all lists and blocks changes.
+  Restoring the area brings them back with their dates and status intact.
+
+Home and area tabs share a React task list. FastAPI reads active-area tasks
+with GET /api/tasks. POST creates a row, PUT /api/tasks/{id} replaces its
+editable fields and DELETE removes it. PostgreSQL stores one row per task
+with an area foreign key. React updates the same list after successful writes.
+Refresh to see changes from a different device or browser window.
+
+Unfinished tasks stay in their original week until moved manually. A null
+planned_day means backlog. A later carry-forward feature can move an open
+task by updating week_start and clearing planned_day while retaining its ID
+and due_date. Movement history would need separate storage.
 
 ## Start after a Windows reboot
 
@@ -189,7 +219,9 @@ a job to read its step logs. Pull requests also show results under **Checks**.
   tests run, `setUpModule` checks the database and role, then runs the same
   migrations as `app.db`. Tests exercise creation, a separate connection
   reading the committed row, blank-name validation, archive/restore, and
-  repeatable migrations and seeding. GitHub discards the service after the job.
+  repeatable migrations and seeding. Discovery includes test_tasks.py for
+  task validation, area association, week changes, completion, reopening,
+  deletion and archive protection. GitHub discards the service after the job.
 
 Neither job deploys anything or needs your local servers, .env or GitHub secrets.
 
@@ -224,7 +256,7 @@ container name is occupied, check `docker ps` before proceeding.
 cd backend
 py -3.14 -m venv .ci/.venv
 ./.ci/.venv/Scripts/python.exe -m pip install -r requirements-test.txt
-./.ci/.venv/Scripts/python.exe -m unittest -v test_areas
+./.ci/.venv/Scripts/python.exe -m unittest discover -v
 ```
 
 The separate virtual environment is ignored by Git. Reuse it on subsequent
@@ -236,6 +268,10 @@ docker stop riz-ci-postgres
 ```
 
 ## Manual app checks
+
+- Add a backlog task on Home. Open its area, plan it for today and set a
+  different due date. Complete it on Home, reload and reopen it in the area.
+  Move it to next week, then check both cancellation and confirmed deletion.
 
 
 - Create an area, edit its name and color, archive it and confirm the tab

@@ -72,7 +72,7 @@ function App() {
   const pages = { home: { name: "Home", icon: House },
     ...Object.fromEntries(active.map(a => [a.slug, a])) };
   const page = Object.hasOwn(pages, route) ? route : "home";
-  const { name, icon: Icon, color } = pages[page];
+
   useEffect(() => {
     document.querySelector("nav [aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [page, rows, route]);
@@ -119,16 +119,7 @@ function App() {
         {error ? <section role="alert">{error} <button onClick={load}>Retry</button></section>
         : !rows ? <section role="status">Loading areas…</section>
         : route === "manage" ? <Manager areas={all} onSave={saved} />
-        : page === "home" ? (
-          <Home active={active} />
-        ) : (
-          <section className="placeholder" style={{ "--accent": color }}>
-            <Icon />
-            <h1>{name}</h1>
-            <p>This area is planned for a future phase.</p>
-            <a href="#home">Back to Home</a>
-          </section>
-        )}
+        : <Home active={active} area={page === "home" ? null : pages[page]} />}
       </main>
     </>
   );

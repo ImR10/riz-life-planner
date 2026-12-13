@@ -1,22 +1,8 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
-  CalendarDays,
-  Clock3,
-  Flag,
-  LayoutGrid,
-  FlaskConical,
+  CalendarDays, Clock3, Flag, LayoutGrid, Inbox, ChevronLeft, ChevronRight,
+  Plus, Pencil, Trash2,
 } from "lucide-react";
-import { areas } from "./areas";
-import { itinerary, deadlines, summaries, week } from "./sample";
-
-function Badge({ id }) {
-  const Icon = areas[id].icon;
-  return (
-    <span className={"badge " + id}>
-      <Icon />
-    </span>
-  );
-}
 
 function Landscape() {
   return (
@@ -77,101 +63,245 @@ function Landscape() {
   );
 }
 
-export default function Home({ active }) {
+// Use local calendar dates throughout, including across daylight saving changes.
+function localDate(date) {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0")].join("-");
+}
+const parse = day => new Date(day + "T12:00:00");
+function shift(day, n) {
+  const date = parse(day);
+  date.setDate(date.getDate() + n);
+  return localDate(date);
+}
+const monday = day => shift(day, -((parse(day).getDay() + 6) % 7));
+const label = day => parse(day).toLocaleDateString("en-US", {
+  weekday: "short", month: "short", day: "numeric", year: "numeric",
+});
+
+async function api(method, id, body) {
+  const response = await fetch("/api/tasks" + (id ? "/" + id : ""), {
+    method, headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(10000),
+  });
+  if (response.status === 204) return;
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) {
+    const detail = data?.detail;
+    throw new Error(Array.isArray(detail) ? detail[0].msg :
+      detail || "Tasks unavailable. Check FastAPI and the database migration.");
+  }
+  return data;
+}
+
+function TaskForm({ task, active, fixed, save, cancel, busy, error }) {
+  const dialog = useRef(null);
+  const [draft, setDraft] = useState(task);
+  const [validation, setValidation] = useState("");
+  useEffect(() => { dialog.current.showModal(); }, []);
+  function update(changes) {
+    setDraft(old => ({ ...old, ...changes }));
+    setValidation("");
+  }
+  function submit(event) {
+    event.preventDefault();
+    if (!draft.title.trim()) return setValidation("Enter a task title.");
+    if (!draft.area_id) return setValidation("Choose an area.");
+    save({ ...draft, title: draft.title.trim() });
+  }
+  return (
+    <dialog ref={dialog} aria-labelledby="task-heading" onCancel={e => {
+      e.preventDefault();
+      if (!busy) cancel();
+    }}>
+      <form className="task-form" onSubmit={submit}>
+        <h2 id="task-heading">{task.id ? "Edit task" : "New task"}</h2>
+        <label>Title
+          <input autoFocus required maxLength={200} value={draft.title}
+            onChange={e => update({ title: e.target.value })} />
+        </label>
+        <label>Area
+          <select required disabled={fixed} value={draft.area_id}
+            onChange={e => update({ area_id: Number(e.target.value) })}>
+            <option value="">Choose an area</option>
+            {active.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+        </label>
+        <label>Week starting Monday
+          <input type="date" required value={draft.week_start}
+            onChange={e => {
+              const day = e.target.value;
+              if (!day) return update({ week_start: "", planned_day: null });
+              const start = monday(day);
+              const offset = draft.planned_day && (parse(draft.planned_day).getDay() + 6) % 7;
+              update({ week_start: start, planned_day: offset == null ? null : shift(start, offset) });
+            }} />
+        </label>
+        <span>Pick any date to select its week.</span>
+        <label>Planned day
+          <select value={draft.planned_day || ""}
+            onChange={e => update({ planned_day: e.target.value || null })}>
+            <option value="">Weekly backlog</option>
+            {draft.week_start && Array.from({ length: 7 }, (_, i) => {
+              const day = shift(draft.week_start, i);
+              return <option key={day} value={day}>{label(day)}</option>;
+            })}
+          </select>
+        </label>
+        <label>Due date (optional)
+          <input type="date" value={draft.due_date || ""}
+            onChange={e => update({ due_date: e.target.value || null })} />
+        </label>
+        <label>Notes (optional)
+          <textarea rows={3} maxLength={5000} value={draft.notes}
+            onChange={e => update({ notes: e.target.value })} />
+        </label>
+        {(validation || error) && <p role="alert">{validation || error}</p>}
+        <div className="task-actions">
+          <button type="button" onClick={cancel} disabled={busy}>Cancel</button>
+          <button className="primary" disabled={busy}>{busy ? "Saving…" : "Save task"}</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+export default function Home({ active, area }) {
+  const [today, setToday] = useState(() => localDate(new Date()));
+  const [selected, select] = useState(null);
+  const week = selected || monday(today);
+  const current = week === monday(today);
+  const [tasks, setTasks] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => setToday(localDate(new Date())), 60000);
+    return () => clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    setError("");
+    api("GET").then(setTasks).catch(e => setError(e.message));
+  }, [retry]);
+  useEffect(() => { setDraft(null); }, [area?.id]);
+
+  const byId = new Map(active.map(a => [a.id, a]));
+  const visible = (tasks || []).filter(t => byId.has(t.area_id) && (!area || t.area_id === area.id));
+  const weekly = visible.filter(t => t.week_start === week);
+  const upcoming = visible.filter(t => !t.completed && t.due_date >= today)
+    .sort((a, b) => a.due_date.localeCompare(b.due_date));
+
+  function edit(task) {
+    setError("");
+    setDraft(task);
+  }
+  async function change(task, remove = false) {
+    const { id, ...body } = task;
+    if (remove && !window.confirm('Permanently delete “' + task.title + '”?')) return;
+    setBusy(true);
+    setError("");
+    try {
+      const saved = await api(remove ? "DELETE" : id ? "PUT" : "POST", id, remove ? undefined : body);
+      setTasks(old => remove ? old.filter(t => t.id !== id) :
+        id ? old.map(t => t.id === id ? saved : t) : [...old, saved]);
+      if (draft) {
+        select(saved.week_start === monday(today) ? null : saved.week_start);
+        setDraft(null);
+      }
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function row(t) {
+    const owner = byId.get(t.area_id);
+    return (
+      <div key={t.id} className="task-row" style={{ "--accent": owner.color }}>
+        <input type="checkbox" checked={t.completed} disabled={busy}
+          aria-label={(t.completed ? "Reopen " : "Complete ") + t.title}
+          onChange={() => change({ ...t, completed: !t.completed })} />
+        <div>
+          <b>{t.title}</b>
+          <div className="task-meta">
+            <a href={"#" + owner.slug}>{owner.name}</a>
+            {t.planned_day ? "Planned " + label(t.planned_day) : "Backlog · week of " + label(t.week_start)}
+            {t.due_date && <span>Due {label(t.due_date)}</span>}
+          </div>
+          {t.notes && <details><summary>Notes</summary>{t.notes}</details>}
+        </div>
+        <button aria-label={"Edit " + t.title} disabled={busy} onClick={() => edit(t)}><Pencil /></button>
+        <button aria-label={"Delete " + t.title} disabled={busy} onClick={() => change(t, true)}><Trash2 /></button>
+      </div>
+    );
+  }
+  const planned = weekly.filter(t => t.planned_day && t.planned_day !== today)
+    .sort((a, b) => a.planned_day.localeCompare(b.planned_day));
+  function list(items, empty) {
+    return items.length ? items.map(row) : <p className="quiet">{empty}</p>;
+  }
+  const Icon = area?.icon;
   return (
     <>
-      {!active.length && <section>No active areas. <a href="#manage">Create or restore an area</a></section>}
-      <div className="hero">
+      <div className="hero task-hero" style={{ "--accent": area?.color }}>
         <Landscape />
         <div>
-          <span className="sample">
-            <FlaskConical />
-            Sample schedule and deadlines
-          </span>
-          <h1>Good morning, Riz</h1>
-          Wednesday, June 17, 2026
+          <span className="sample">{area ? <Icon /> : <CalendarDays />}{label(today)}</span>
+          <h1>{area?.name || "Home"}</h1>
+          {tasks && <span>{weekly.filter(t => t.completed).length} of {weekly.length} done for the selected week</span>}
         </div>
       </div>
-      <div className="pair">
-        <section>
-          <h2>
-            <Clock3 />
-            Today’s itinerary
-          </h2>
-          {itinerary.map(([time, id, title]) => (
-            <div className="slot" key={time}>
-              <time>{time}</time>
-              <Badge id={id} />
-              <b>{title}</b>
-              <span className={"tag " + id}>{areas[id].name}</span>
-            </div>
-          ))}
-        </section>
-        <section>
-          <h2>
-            <Flag />
-            Upcoming deadlines
-          </h2>
-          {deadlines.map(([day, id, title]) => (
-            <div className="due" key={day}>
-              <time>
-                JUN<b>{day}</b>
-              </time>
-              <div>
-                <b>{title}</b>
-                <div className={"label " + id}>{areas[id].name}</div>
-              </div>
-              <small>
-                {day === 18 ? "Tomorrow" : "In " + (day - 17) + " days"}
-              </small>
-            </div>
-          ))}
-        </section>
-      </div>
-      <section>
-        <h2>
-          <CalendarDays />
-          Weekly calendar<small>June 15 – 21, 2026</small>
-        </h2>
-        <div className="week">
-          {week.map((events, i) => (
-            <div
-              className="day"
-              key={i}
-              aria-current={i === 2 ? "date" : undefined}
-            >
-              <div>
-                {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i]}{" "}
-                <b>{15 + i}</b>
-              </div>
-              {events.map(([id, title]) => (
-                <div
-                  key={title}
-                  className={"event " + id}
-                  title={areas[id].name}
-                >
-                  {title}
-                </div>
-              ))}
-            </div>
-          ))}
+      {!active.length ? <section><p>No active areas.</p><a href="#manage">Create or restore an area</a></section>
+      : !tasks ? <section role="status">{error || "Loading tasks…"}
+        {error && <button onClick={() => setRetry(retry + 1)}>Retry</button>}</section>
+      : <>
+        <div className="week-tools">
+          <button aria-label="Previous week" onClick={() => select(shift(week, -7))}><ChevronLeft /></button>
+          <b>{label(week)} – {label(shift(week, 6))}</b>
+          <button aria-label="Next week" onClick={() => select(shift(week, 7))}><ChevronRight /></button>
+          <button onClick={() => select(null)}>This week</button>
+          <button className="primary" disabled={busy} onClick={() => edit({
+            title: "", area_id: area?.id || "", week_start: week, planned_day: null,
+            notes: "", due_date: null, completed: false,
+          })}><Plus /> Add task</button>
         </div>
-      </section>
-      {!!active.length && <section>
-        <h2>
-          <LayoutGrid />
-          Your areas
-        </h2>
-        <div className="areas">
-          {active.map(({ slug, name, color, icon: Icon, starter_key }) => (
-            <a href={"#" + slug} key={slug} style={{ "--accent": color }}>
-              <span className="badge"><Icon /></span>
-              {name}
-              {starter_key && <small>Sample · {summaries[starter_key]}</small>}
-            </a>
-          ))}
+        {error && !draft && <section role="alert">{error}</section>}
+        {draft && <TaskForm task={draft} active={active} fixed={!!area}
+          save={change} cancel={() => edit(null)} error={error} busy={busy} />}
+        <div className="pair task-pair">
+          <section>
+            {current && <>
+              <h2><Clock3 />Today</h2>
+              {list(weekly.filter(t => t.planned_day === today), "Nothing planned for today.")}
+            </>}
+            <h2><CalendarDays />{current ? "Other planned days" : "Planned days"}</h2>
+            {list(planned, "No tasks planned for these days.")}
+          </section>
+          <section>
+            <h2><Inbox />Weekly backlog</h2>
+            {list(weekly.filter(t => !t.planned_day), "No unplanned tasks for this week.")}
+          </section>
         </div>
-      </section>}
+        <section>
+          <h2><Flag />Upcoming due dates<small>All weeks</small></h2>
+          {list(upcoming, "No upcoming deadlines.")}
+        </section>
+        {!area && <section>
+          <h2><LayoutGrid />Your areas<small>Selected week</small></h2>
+          <div className="areas">
+            {active.map(({ id, slug, name, color, icon: Badge }) => {
+              const items = weekly.filter(t => t.area_id === id);
+              return <a href={"#" + slug} key={slug} style={{ "--accent": color }}>
+                <span className="badge"><Badge /></span>{name}
+                <small>{items.filter(t => t.completed).length} of {items.length} done</small>
+              </a>;
+            })}
+          </div>
+        </section>}
+      </>}
     </>
   );
 }

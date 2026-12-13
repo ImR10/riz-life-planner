@@ -5,8 +5,10 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from typing import Annotated
 
 from .db import connect
+from .tasks import router as task_router
 
 app = FastAPI(title="Riz Planner")
+app.include_router(task_router)
 
 
 @app.get("/api/health")
