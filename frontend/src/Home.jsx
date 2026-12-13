@@ -77,15 +77,16 @@ function Landscape() {
   );
 }
 
-export default function Home() {
+export default function Home({ active }) {
   return (
     <>
+      {!active.length && <section>No active areas. <a href="#manage">Create or restore an area</a></section>}
       <div className="hero">
         <Landscape />
         <div>
           <span className="sample">
             <FlaskConical />
-            Sample data
+            Sample schedule and deadlines
           </span>
           <h1>Good morning, Riz</h1>
           Wednesday, June 17, 2026
@@ -156,21 +157,21 @@ export default function Home() {
           ))}
         </div>
       </section>
-      <section>
+      {!!active.length && <section>
         <h2>
           <LayoutGrid />
-          Area summaries<small>This week</small>
+          Your areas
         </h2>
         <div className="areas">
-          {Object.entries(areas).map(([id, area]) => (
-            <a href={"#" + id} key={id}>
-              <Badge id={id} />
-              {area.name}
-              <small>{summaries[id]}</small>
+          {active.map(({ slug, name, color, icon: Icon, starter_key }) => (
+            <a href={"#" + slug} key={slug} style={{ "--accent": color }}>
+              <span className="badge"><Icon /></span>
+              {name}
+              {starter_key && <small>Sample · {summaries[starter_key]}</small>}
             </a>
           ))}
         </div>
-      </section>
+      </section>}
     </>
   );
 }

@@ -1,15 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { House, Moon, Sun } from "lucide-react";
+import { House, Moon, Sun, Layers } from "lucide-react";
 import { areas } from "./areas";
+import Manager, { request } from "./Manager";
 import Home from "./Home";
 import "@fontsource-variable/inter";
 import "./style.css";
 
-const pages = { home: { name: "Home", icon: House }, ...areas };
 function currentPage() {
-  const id = location.hash.slice(1);
-  return Object.hasOwn(pages, id) ? id : "home";
+  return location.hash.slice(1) || "home";
 }
 
 function Connection() {
@@ -38,7 +37,7 @@ function Connection() {
 }
 
 function App() {
-  const [page, setPage] = useState(currentPage);
+  const [route, setPage] = useState(currentPage);
   const [dark, setDark] = useState(
     () => localStorage.getItem("theme") === "dark",
   );
@@ -54,7 +53,29 @@ function App() {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     localStorage.setItem("theme", document.documentElement.dataset.theme);
   }, [dark]);
-  const { name, icon: Icon } = pages[page];
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState("");
+  function load() {
+    setError("");
+    request("?include_archived=true").then(setRows).catch(e => setError(e.message));
+  }
+  useEffect(load, []);
+  function saved(row) {
+    setRows(old => old.some(a => a.id === row.id)
+      ? old.map(a => a.id === row.id ? row : a) : [...old, row]);
+  }
+  const all = (rows ?? []).map(a => ({
+    ...a, slug: a.starter_key ?? "area-" + a.id,
+    icon: areas[a.starter_key]?.icon ?? Layers,
+  }));
+  const active = all.filter(a => !a.archived);
+  const pages = { home: { name: "Home", icon: House },
+    ...Object.fromEntries(active.map(a => [a.slug, a])) };
+  const page = Object.hasOwn(pages, route) ? route : "home";
+  const { name, icon: Icon, color } = pages[page];
+  useEffect(() => {
+    document.querySelector("nav [aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [page, rows, route]);
   return (
     <>
       <header>
@@ -68,15 +89,15 @@ function App() {
             Riz Planner
           </strong>
           <nav>
-            {Object.entries(pages).map(([id, { name, icon: TabIcon }]) => (
+            {Object.entries(pages).map(([id, { name, icon: TabIcon, color }]) => (
               <a
                 key={id}
-                className={id}
+                style={{ "--accent": color }}
                 href={"#" + id}
-                aria-current={page === id ? "page" : undefined}
+                aria-current={route !== "manage" && page === id ? "page" : undefined}
               >
                 <TabIcon />
-                {name}
+                <span>{name}</span>
               </a>
             ))}
           </nav>
@@ -90,10 +111,18 @@ function App() {
         </div>
       </header>
       <main>
-        {page === "home" ? (
-          <Home />
+        <div className="tools">
+          <a href={route === "manage" ? "#home" : "#manage"}>
+            {route === "manage" ? "Back to Home" : "Manage areas"}
+          </a>
+        </div>
+        {error ? <section role="alert">{error} <button onClick={load}>Retry</button></section>
+        : !rows ? <section role="status">Loading areas…</section>
+        : route === "manage" ? <Manager areas={all} onSave={saved} />
+        : page === "home" ? (
+          <Home active={active} />
         ) : (
-          <section className={"placeholder " + page}>
+          <section className="placeholder" style={{ "--accent": color }}>
             <Icon />
             <h1>{name}</h1>
             <p>This area is planned for a future phase.</p>

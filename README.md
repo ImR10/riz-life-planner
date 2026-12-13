@@ -1,56 +1,185 @@
-# Riz Planner · Phase 1
+# Riz Planner · Phase 2
 
-React and Vite serve the dashboard. FastAPI provides a live health check.
-All Home sections use a fixed sample week in frontend/src/sample.js.
-Only the theme preference persists in browser storage. No PostgreSQL server,
-credentials, or environment variables are required.
+Open http://localhost:5173 and select **Manage areas** to create, edit, archive
+or restore areas. Names are trimmed, 1–80 characters and unique ignoring case,
+including archived names. Swipe the tabs horizontally on narrow screens.
+Home links and tabs use stored areas. The illustrated week, itinerary,
+deadlines, calendar and sample counts are fixed examples. They may still
+mention the original names. Theme preference stays in browser storage.
 
-Use Python 3.12 and Node.js 22.12+ (tested with Node 24). Open two terminals
-in the repository root.
+## Start after a Windows reboot
 
-## 1. FastAPI
+Once setup is complete, choose manual or automatic startup. Your areas
+survive restarts. Skip dependency installs and seeding on normal days.
 
-On macOS or Linux:
+### Manual startup on this PC
 
-```sh
-cd backend
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m uvicorn app.main:app --reload
-```
+Open the project folder in VS Code and open two PowerShell terminals
+at the project root. If you use native PostgreSQL, start its service
+and skip both Docker commands.
 
-On Windows PowerShell:
+**Terminal 1 — PostgreSQL and FastAPI**
 
 ```powershell
+Set-Location backend
+docker desktop start
+docker compose up -d --wait
+.\.venv\Scripts\python.exe -m app.db
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8010 --reload
+```
+
+Wait for `Application startup complete`. If a command fails, fix that
+error before continuing.
+
+**Terminal 2 — React**
+
+```powershell
+Set-Location frontend
+npm.cmd run dev
+```
+
+Open [Riz Planner](http://localhost:5173) or use the Local URL printed by
+Vite. Keep both terminals open while using the app. To check all three
+services, open [the areas API](http://localhost:5173/api/areas) through
+Vite. A JSON list, even `[]`, means the connection works.
+
+**To stop**, press Ctrl+C in each terminal. To stop PostgreSQL too,
+run `docker compose stop` in the backend terminal. Your data stays in
+the Docker volume.
+
+### If Vite reports ECONNREFUSED 127.0.0.1:8010
+
+Check the backend terminal for errors. In VS Code, choose **PowerShell**
+from the terminal dropdown for the commands above. If you use Git Bash,
+run these commands from the project root after Docker Desktop starts.
+
+```bash
 cd backend
-py -3.12 -m venv .venv
+docker compose up -d --wait &&
+  .venv/Scripts/python.exe -m app.db &&
+  .venv/Scripts/python.exe -m uvicorn app.main:app --port 8010 --reload
+```
+
+Use the existing Windows virtual environment. On this PC, plain
+`python -m venv .venv` can replace it with MSYS2 Python, which cannot
+install the required psycopg binary. For a fresh environment use
+`py -3.14 -m venv .venv` in PowerShell and install requirements as below.
+Once FastAPI starts, select **Retry** in the app.
+
+### Optional automatic startup at Windows sign-in
+
+For the Docker setup, save the following as `Start Riz Planner.cmd`
+on your Desktop using Notepad's **Save as type → All files**. Adjust
+the project path if you move the folder.
+
+```bat
+@echo off
+cd /d "%USERPROFILE%\OneDrive\Coding Programs\Python Programs\riz-life-planner\backend" || goto failed
+docker desktop start || goto failed
+docker compose up -d --wait || goto failed
+.\.venv\Scripts\python.exe -m app.db || goto failed
+start "Riz API" cmd /k .\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8010 --reload
+cd /d "..\frontend" || goto failed
+start "Riz React" cmd /k npm.cmd run dev -- --open --strictPort
+exit /b 0
+
+:failed
+echo Startup failed. Check the error above.
+pause
+exit /b 1
+```
+
+1. With the two servers stopped, double-click the file to test it.
+   It starts Docker, waits for PostgreSQL, runs migrations, opens both
+   server windows and asks Vite to open the browser. If the API is still
+   starting when the page opens, select **Retry**.
+2. To run it automatically, press **Win+R**, enter `shell:startup` and
+   press Enter. Place a **shortcut** to the file in that folder.
+3. At your next sign-in, leave the two server windows open or minimized.
+   Skip the manual commands. To disable automatic startup, remove the
+   shortcut from the Startup folder.
+
+## First-time Windows setup
+
+Use PowerShell in the repository root. Install Node.js 22.12+ and Python
+3.12 or newer with the Windows py launcher (tested with 3.14). Choose one
+database option. Keep backend/.env private. An existing DATABASE_URL in
+your shell takes precedence over that file.
+
+### Docker Desktop (configured on this PC)
+
+Start Docker Desktop with Linux containers. Run from the repository root.
+
+```powershell
+Set-Location backend
+if (!(Test-Path .env)) {
+  (Get-Content .env.example) -replace 'replace_with_random_password', ([guid]::NewGuid().ToString('N')) | Set-Content .env -Encoding ascii
+}
+docker compose up -d --wait
+```
+
+Compose exposes PostgreSQL 17 on 127.0.0.1 port 5433. Keep the generated
+password for the life of the volume. Changing .env alone does not update
+a database password. Use `docker compose stop` in backend to stop it.
+Removing the volume deletes stored data.
+
+### Alternative with native PostgreSQL
+
+Install PostgreSQL 17 for Windows with pgAdmin and command line tools.
+Keep the service running. Use port 5432 if free or choose another free port
+(e.g. 5435 if another app uses 5432). In pgAdmin connect as postgres.
+Under Login/Group Roles create a login named planner with a private password
+and no superuser rights. Under Databases create planner with planner as owner.
+From the repository root run `Set-Location backend`. Create backend/.env
+with just the following line, substituting your port and URL-encoded password.
+
+```dotenv
+DATABASE_URL=postgresql://planner:YOUR_PASSWORD@127.0.0.1:5432/planner
+```
+
+### Backend (either option)
+
+Continue in backend. Skip venv creation if it already exists.
+
+```powershell
+if (!(Test-Path .venv\Scripts\python.exe)) { py -3 -m venv .venv }
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+.\.venv\Scripts\python.exe -m app.db
+# Optional starters
+.\.venv\Scripts\python.exe -m app.db --seed
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8010 --reload
 ```
 
-## 2. React
+The migration command applies pending numbered SQL files in order in a
+transaction. Add a new migration for schema changes. Seed uses stable keys
+for Rivet, dormOS, CS Prep, Fitness and Prayer. Conflicts are skipped,
+including existing names, renamed starters and archived starters.
 
-```sh
-cd frontend
-npm ci
-npm run dev
+### Frontend
+
+Open a second PowerShell window at the repository root.
+
+```powershell
+Set-Location frontend
+npm.cmd ci
+npm.cmd run dev
 ```
 
-Open http://localhost:5173 or the address Vite prints. On subsequent runs
-use just the final command in each directory. Stop each with Ctrl+C.
-
-For iPhone testing on trusted Wi-Fi, run the frontend with
-`npm run dev -- --host 0.0.0.0` and open Vite's Network address on the phone.
-Allow the Vite port through the PC firewall on the private network if needed.
-The backend stays on loopback. Vite proxies /api to port 8000.
+Visit http://localhost:5173 or the URL Vite prints. The proxy expects FastAPI
+on 8010 because port 8000 is occupied on this PC. Connected checks FastAPI.
+Open http://localhost:5173/api/areas to check database access too.
+For trusted private Wi-Fi testing, use `npm.cmd run dev -- --host 0.0.0.0`
+and open the Network URL on your iPhone. Anyone who can reach Vite can
+edit your areas. Keep it off public networks.
 
 ## Checks
 
-- Visit http://127.0.0.1:8000/api/health and expect `{"status":"ok"}`.
-  The header checks this endpoint through Vite every 15 seconds.
-  Stop and restart FastAPI to verify Offline and Connected.
-- Switch tabs, use browser Back, toggle the theme and reload.
-- Run `npm run build` in frontend to check the production bundle.
-
-Area names and icons live in frontend/src/areas.js. Future work can replace
-sample data with API responses backed by PostgreSQL.
+- In backend run `.\.venv\Scripts\python.exe -m unittest test_areas` with
+  PostgreSQL running. This uses temporary tables and rolls back.
+- In frontend run `npm.cmd run build`.
+- Create an area, edit its name and color, archive it and confirm the tab
+  disappears. Restore it, restart both servers and the database, then reload
+  and check the tab and color. Try a blank name, dark mode and browser Back.
+- Explore GET and POST /api/areas and PATCH /api/areas/{id} at
+  http://127.0.0.1:8010/docs. Use include_archived=true for all areas.
+  PATCH accepts name and color together or archived alone.
