@@ -172,11 +172,72 @@ For trusted private Wi-Fi testing, use `npm.cmd run dev -- --host 0.0.0.0`
 and open the Network URL on your iPhone. Anyone who can reach Vite can
 edit your areas. Keep it off public networks.
 
-## Checks
+## Continuous integration (CI)
 
-- In backend run `.\.venv\Scripts\python.exe -m unittest test_areas` with
-  PostgreSQL running. This uses temporary tables and rolls back.
-- In frontend run `npm.cmd run build`.
+CI automatically checks changes in clean environments. On pushes and pull
+requests, [the CI workflow](.github/workflows/ci.yml) starts two independent
+jobs on GitHub's Ubuntu runners. Open **Actions → CI → a run** and select
+a job to read its step logs. Pull requests also show results under **Checks**.
+
+- **React build** uses Node 22 (use 22.12+ locally), installs the locked
+  dependencies with `npm ci` and builds the production bundle with Vite.
+  This catches build errors without starting FastAPI or testing browser behavior.
+- **FastAPI and PostgreSQL** uses Python 3.14 and PostgreSQL 17 Alpine to
+  match the Windows setup. `requirements-test.txt` includes the application
+  requirements and HTTPX for FastAPI's in-process TestClient. GitHub starts
+  a fresh PostgreSQL service and waits for it to become healthy. Before any
+  tests run, `setUpModule` checks the database and role, then runs the same
+  migrations as `app.db`. Tests exercise creation, a separate connection
+  reading the committed row, blank-name validation, archive/restore, and
+  repeatable migrations and seeding. GitHub discards the service after the job.
+
+Neither job deploys anything or needs your local servers, .env or GitHub secrets.
+
+### Run the checks locally (PowerShell or Git Bash)
+
+Start Docker Desktop. Run each block from the repository root in a fresh
+terminal. For Git Bash, use `npm` in place of `npm.cmd` if preferred.
+Stop Vite before installing because npm ci replaces frontend/node_modules.
+
+```sh
+cd frontend
+npm.cmd ci
+npm.cmd run build
+```
+
+For the backend, start an independent disposable container. The password
+below is a public test fixture for this container only. No volume is shared
+with the app. Tests override DATABASE_URL only inside the test process and
+use loopback port 55432, separate from the app's port 5433. Leave .env alone.
+Do not run the standalone app.db command for tests since it uses app settings.
+
+```sh
+docker run --rm -d --name riz-ci-postgres -p 127.0.0.1:55432:5432 -e POSTGRES_DB=planner_test -e POSTGRES_USER=planner_test -e POSTGRES_PASSWORD=disposable_test_only postgres:17-alpine
+docker exec riz-ci-postgres psql -U planner_test -d planner_test -c "SELECT current_database(), current_user;"
+```
+
+If the database is starting, repeat the second command in a few seconds.
+Verify both values are `planner_test` before continuing. If the port or
+container name is occupied, check `docker ps` before proceeding.
+
+```sh
+cd backend
+py -3.14 -m venv .ci/.venv
+./.ci/.venv/Scripts/python.exe -m pip install -r requirements-test.txt
+./.ci/.venv/Scripts/python.exe -m unittest -v test_areas
+```
+
+The separate virtual environment is ignored by Git. Reuse it on subsequent
+runs. HTTP tests use unique names so they can run repeatedly. Stop only
+the test container when finished. Its disposable data is removed automatically.
+
+```sh
+docker stop riz-ci-postgres
+```
+
+## Manual app checks
+
+
 - Create an area, edit its name and color, archive it and confirm the tab
   disappears. Restore it, restart both servers and the database, then reload
   and check the tab and color. Try a blank name, dark mode and browser Back.
