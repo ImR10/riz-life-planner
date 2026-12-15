@@ -2,7 +2,7 @@
   display: flex;
   align-items: center;
 }
-.home-banner { justify-content: space-between; padding-block: 24px; }
+.home-banner { justify-content: space-between; padding-block: 28px; }
 .period {
   position: relative;
   padding: 10px 15px;
@@ -31,7 +31,15 @@
 }
 .overview h2 svg.lucide { width: 18px; height: 18px; }
 .agenda section { min-height: 260px; max-height: 390px; overflow-y: auto; scrollbar-width: thin; }
-.agenda h2 { position: sticky; top: 0; background: var(--panel); z-index: 1; }
+.agenda h2 {
+  position: sticky;
+  top: 0;
+  margin-inline: -15px;
+  padding-inline: 15px;
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  z-index: 1;
+}
 .agenda .task-row { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 4px; }
 .agenda .task-row input { width: 18px; height: 18px; margin-top: 3px; }
 .agenda .task-row .edit-title {
@@ -177,13 +185,64 @@
   .day-cell + .day-cell { border-left: none; border-top: 1px solid var(--line); }
   .day-task { margin: 2px 0; font-size: 13px; }
   .home-banner { flex-direction: column; align-items: start; gap: 8px; padding-block: 21px; }
-  .home-banner .period { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; padding: 4px 7px; font-size: 12px; }
+  .home-banner .landscape { left: 84%; }
+  .home-banner > div::before {
+    bottom: -40px;
+    mask-image: linear-gradient(black calc(100% - 40px), transparent);
+  }
+  .home-banner .period b { white-space: nowrap; }
+  .home-banner .period { max-width: 64%; padding: 6px 9px; font-size: 12px; }
   .home-banner .period span { margin: 0; }
   .home-banner .period svg { display: none; }
   .home-banner.task-hero > div { max-width: 100%; }
-  .home-banner .landscape { mask-image: linear-gradient(90deg,transparent 15%,#000); }
+
 }
 @media (max-width: 360px) {
   .bar strong { font-size: 14px; }
   .task-actions button { padding: 0 7px; }
+}
+/* Keep the winter tint mostly in the gaps between cards. */
+body:has(.daily, .overview) {
+  background: linear-gradient(135deg, transparent 15%, color-mix(in srgb, var(--sky) 12%, transparent), transparent 85%);
+}
+:is(.overview, .daily) section {
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  border-color: color-mix(in srgb, var(--line) 90%, var(--ridge));
+  box-shadow: inset 0 1px #ffffff0d, 0 3px 10px #0817220d;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+/* Anchor the snow to grid tracks so it sits outside the scrolling panes. */
+.agenda, .planner-column, .focus-column, .daily { position: relative; }
+.agenda::before, .agenda::after, .planner-column::after,
+.focus-column::before, .focus-column::after, .daily::before, .daily::after {
+  content: "";
+  position: absolute;
+  grid-area: 1 / 1 / span 1 / span 1;
+  top: -9px;
+  right: -4px;
+  width: 76px;
+  aspect-ratio: 96 / 35;
+  background: url("./assets/snowcap.svg") center / contain no-repeat;
+  filter: drop-shadow(0 2px 2px #0a385c42);
+  pointer-events: none;
+  z-index: 2;
+}
+.agenda::before { width: 88px; top: -11px; }
+.agenda::after { grid-column: 3 / span 1; width: 60px; top: -7px; }
+.planner-column::after, .focus-column::after { grid-row: 2; }
+.planner-column::after, .focus-column::after, .daily::before {
+  left: -4px;
+  right: auto;
+  transform: scaleX(-1);
+}
+.focus-column::after { width: 55px; top: -6px; }
+.daily::after { grid-column: -2; width: 65px; top: -8px; }
+@media (min-width: 761px) and (max-width: 1100px) {
+  .focus-column::after { grid-area: 1 / 2; }
+}
+@media (max-width: 760px) {
+  .agenda::after { grid-area: 3 / 1 / span 1 / span 1; }
+  .daily::after { grid-row: 3; }
 }

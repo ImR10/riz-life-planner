@@ -2,26 +2,38 @@
   font:
     14px "Inter Variable",
     sans-serif;
-  --bg: #f5f7f8;
+  --bg: #eaf5ff;
   --panel: white;
-  --ink: #172630;
-  --muted: #586978;
-  --line: #e4e9ec;
-  --green: #087961;
-  --mist: #e2f5ef;
+  --ink: #142f40;
+  --muted: #50677a;
+  --line: #d6e5ed;
+  --green: #09695c;
+  --mist: #d8ecf4;
+  --sky: #91c8e3;
+  --horizon: #ffe7c6;
+  --ridge: #89adc6;
+  --snow: #f6fcff;
+  --distant: #508699;
+  --woods: #145452;
   --accent: var(--green);
   background: var(--bg);
   color: var(--ink);
 }
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #10181e;
-  --panel: #19242c;
-  --ink: #edf5f8;
-  --muted: #acbdc7;
-  --line: #30404b;
-  --green: #65dcbc;
-  --mist: #183836;
+  --bg: #0a1626;
+  --panel: #122437;
+  --ink: #eaf5ff;
+  --muted: #adc5d9;
+  --line: #294259;
+  --green: #7ce2cb;
+  --mist: #193850;
+  --sky: #102544;
+  --horizon: #599ba8;
+  --ridge: #385b80;
+  --snow: #afd1e8;
+  --distant: #204861;
+  --woods: #0c3242;
 }
 * {
   box-sizing: border-box;
@@ -37,8 +49,23 @@ svg.lucide {
   flex: none;
 }
 header {
-  background: var(--panel);
+  --glint: #ffffffa8;
+  --glass: #ffffff40;
+  background:
+    radial-gradient(ellipse 30% 180% at 27% 115%, #81ccde66, transparent),
+    radial-gradient(ellipse 23% 150% at 52% 0%, #99a8ef42, transparent),
+    radial-gradient(ellipse 25% 170% at 69% 120%, #79d7c949, transparent),
+    linear-gradient(115deg, var(--bg), var(--mist), var(--bg));
   border-bottom: 1px solid var(--line);
+}
+[data-theme="dark"] header {
+  --glint: #e2f7ff38;
+  --glass: #ccefff0d;
+  background:
+    radial-gradient(ellipse 26% 160% at 25% 125%, #1f91a677, transparent),
+    radial-gradient(ellipse 25% 170% at 49% -25%, #7262ce50, transparent),
+    radial-gradient(ellipse 22% 180% at 65% 110%, #23846d54, transparent),
+    var(--panel);
 }
 .bar,
 main {
@@ -71,7 +98,7 @@ nav {
   scrollbar-width: thin;
 }
 nav a {
-  --tab: color-mix(in srgb, var(--accent) 75%, var(--ink));
+  --tab: color-mix(in srgb, var(--accent) 53%, var(--ink));
   flex: none;
   max-width: 65vw;
   min-width: 106px;
@@ -81,14 +108,19 @@ nav a {
   font-weight: 550;
   border-radius: 9px 9px 0 0;
   color: var(--ink);
-  border-top: 3px solid color-mix(in srgb, var(--tab) 55%, var(--panel));
-  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+  border: 1px solid var(--glint);
+  border-bottom: 0;
+  background:
+    linear-gradient(125deg, var(--glass), transparent 65%),
+    color-mix(in srgb, var(--accent) 7%, transparent);
+  backdrop-filter: blur(16px) saturate(125%);
+  box-shadow: inset 0 1px var(--glass);
 }
 nav svg { color: var(--tab); }
-nav a:hover { background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+nav a:hover { background-color: var(--glass); }
 nav a[aria-current] {
-  border-color: var(--tab);
-  background: color-mix(in srgb, var(--accent) 19%, var(--panel));
+  background-color: color-mix(in srgb, var(--panel) 65%, transparent);
+  box-shadow: inset 0 3px var(--tab), inset 0 -10px 20px var(--glass);
   font-weight: 700;
 }
 nav a:focus-visible { outline-offset: -3px; }
@@ -150,17 +182,33 @@ section {
 .hero div {
   position: relative;
 }
+.hero > div { isolation: isolate; }
+.hero > div::before {
+  content: "";
+  position: absolute;
+  inset: -60px -90px -60px -30px;
+  z-index: -1;
+  background: linear-gradient(90deg, var(--mist), color-mix(in srgb, var(--mist) 90%, transparent) calc(100% - 100px), transparent);
+  pointer-events: none;
+}
 .landscape {
   position: absolute;
   height: 100%;
-  width: min(75%, 810px);
-  right: 0;
+  width: auto;
+  left: 60%;
+  min-width: 82%;
   top: 0;
-  mask-image: linear-gradient(90deg, transparent, #000 57%);
+  transform: translateX(-50%);
+  mask-image: linear-gradient(90deg, transparent 6%, #000 39%);
+  pointer-events: none;
 }
-[data-theme="dark"] .landscape {
-  filter: brightness(0.56) saturate(0.85);
+.bar > button {
+  background: var(--mist);
+  border-color: transparent;
+  color: var(--green);
+  border-radius: 50%;
 }
+.bar > button:hover { border-color: var(--green); }
 .today-label {
   width: fit-content;
   color: var(--green);
@@ -245,7 +293,7 @@ b {
   main, .pair { gap: 12px; }
   main { padding-top: 12px; }
   .hero { padding: 16px; font-size: 12px; }
-  .landscape { width: 46%; mask-image: linear-gradient(90deg, transparent, #000 95%); }
+  .landscape { left: 88%; mask-image: linear-gradient(90deg, transparent 36%, #000 49%); }
   section { padding: 0 14px 6px; }
   h2 { font-size: 16px; gap: 7px; }
   small { font-size: 11px; }

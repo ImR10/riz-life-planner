@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { CalendarRange, Flame, ChevronRight, Grid3X3, Layers, Plus, CalendarDays } from "lucide-react";
+import { Snowflake, Flame, ChevronRight, Grid3X3, Layers, Plus, CalendarDays } from "lucide-react";
 import { label, sunday, shift, weekLabel } from "./dates";
 import { areas } from "./areas";
 
@@ -9,7 +9,7 @@ export function PeriodPreview({ today }) {
   const remaining = (Date.parse(end) - Date.parse(today)) / 86400000 + 1;
   return (
     <aside className="period" aria-label="Sample period">
-      <div><CalendarRange /><b>Winter Break</b></div>
+      <div><Snowflake /><b>Winter Break</b></div>
       <span>Dec 13, 2026 – Jan 14, 2027 · <b>{today < start ? "Upcoming" : remaining <= 0 ? "Ended" :
         remaining === 1 ? "Last day" : remaining + " days left"}</b></span>
     </aside>
