@@ -3,6 +3,14 @@
   align-items: center;
 }
 .home-banner { justify-content: space-between; padding-block: 28px; }
+.banner-clock {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
 .period {
   position: relative;
   padding: 10px 15px;
@@ -61,8 +69,8 @@
 .task-row input:checked + div .edit-title { color: var(--muted); text-decoration: line-through; }
 .agenda .quiet { font-size: 13px; line-height: 1.5; }
 .agenda .task-meta { gap: 4px 9px; margin-top: 3px; }
-.task-form .complete-field { display: flex; align-items: center; gap: 8px; }
-.complete-field input { width: 20px; min-height: 20px; accent-color: var(--green); }
+.task-form .check-field { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.task-form .check-field input { width: 20px; min-height: 20px; accent-color: var(--green); }
 .delete-task { margin-right: auto; }
 .day-grid { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); margin: 10px -6px 0; }
 .day-cell { padding: 0 4px 8px; min-height: 170px; }
@@ -99,8 +107,8 @@
 .filters button { flex: 1; padding: 0 5px; height: 34px; border: none; background: transparent; color: var(--muted); font-size: 12px; border-radius: 7px; }
 .filters button:hover { color: var(--ink); }
 .filters button[aria-pressed=true] { background: var(--panel); color: var(--green); font-weight: 650; box-shadow: 0 1px 3px #122c4018; }
-.scope, .activity-key, .metric, .sample-tag { font-size: 12px; color: var(--muted); }
-.scope { margin: 12px 0 6px; }
+.scope, .activity-key { font-size: 12px; color: var(--muted); }
+.scope { margin: 12px 0 6px; text-align: right; }
 .focus .focus-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -113,26 +121,9 @@
 .focus-row svg:first-child { color: var(--tone); }
 .focus-row > svg:last-of-type { color: var(--muted); grid-column: 4; width: 14px; }
 .focus-row:hover b { text-decoration: underline; }
-.meter, .metric { grid-column: 1 / -1; }
-.meter { height: 6px; border-radius: 8px; background: var(--line); overflow: hidden; }
+.meter { grid-column: 1 / -1; height: 6px; border-radius: 8px; background: var(--line); overflow: hidden; }
 .meter i { display: block; height: 100%; background: var(--tone); }
-.metric { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
-.sample-tag { margin-left: auto; font-weight: 500; letter-spacing: 0; }
 .overview :focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
-
-.marks { grid-column: 1 / -1; display: flex; gap: 5px; }
-.marks i { flex: 1; height: 9px; background: var(--line); border-radius: 3px; }
-.marks .filled { background: var(--tone); }
-.milestones { position: relative; justify-content: space-between; }
-.milestones::before {
-  content: ""; position: absolute; top: 5px; left: 2px; right: 2px; height: 2px;
-  background: var(--line);
-}
-.milestones i {
-  position: relative; flex: none; width: 12px; height: 12px; border-radius: 50%;
-  border: 2px solid var(--tone);
-}
-.milestones i:not(.filled) { background: var(--panel); }
 .history { display: grid; grid-template-rows: auto auto 1fr auto; }
 .history .streak { margin-left: auto; }
 .heatmap {
@@ -166,7 +157,7 @@
 @media (min-width: 1060px) {
   main, .bar { width: min(95%, 1440px); }
   .bar { flex-wrap: nowrap; padding-top: 14px; }
-  .bar strong { white-space: nowrap; margin-bottom: 10px; }
+  .bar > strong { white-space: nowrap; align-self: end; min-height: 44px; }
   .bar nav { order: 1; width: auto; flex: 1; min-width: 0; align-self: end; }
   nav a { min-width: 88px; padding: 0 13px; }
   .bar > :is(small,button,.manage-link) { order: 2; flex: none; margin-bottom: 10px; }

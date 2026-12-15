@@ -414,7 +414,7 @@ nav a span { overflow: hidden; text-overflow: ellipsis; }
 .task-row button { padding: 0; width: 40px; border-color: transparent; color: var(--muted); }
 .task-row input { width: 21px; height: 21px; accent-color: var(--green); cursor: pointer; }
 .task-row input:checked + div b { text-decoration: line-through; color: var(--muted); }
-.task-meta, .quiet, .task-form span, .task-row details { color: var(--muted); }
+.task-meta, .quiet, .task-row details { color: var(--muted); }
 .task-meta { font-size: 12px; margin-top: 6px; }
 .task-meta a { color: var(--ink); min-width: 0; }
 .task-meta a::before {
@@ -437,7 +437,6 @@ dialog::backdrop { background: #08172270; }
 .task-form, .task-form label { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 .task-form { padding: 0 22px 22px; }
 .task-form label { gap: 5px; font-weight: 600; }
-.task-form span { font-size: 12px; margin-top: -7px; }
 .task-form input, .task-form select, .task-form textarea {
   background: var(--bg);
   color: var(--ink);

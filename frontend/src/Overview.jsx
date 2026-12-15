@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { Snowflake, Flame, ChevronRight, Grid3X3, Layers, Plus, CalendarDays } from "lucide-react";
 import { label, sunday, shift, weekLabel } from "./dates";
-import { areas } from "./areas";
 
 export function PeriodPreview({ today, winter }) {
   const start = "2026-12-13";
@@ -16,32 +15,6 @@ export function PeriodPreview({ today, winter }) {
       </div>
       <span>Dec 13, 2026 – Jan 14, 2027</span>
     </aside>
-  );
-}
-
-const metrics = {
-  rivet: ["milestones", "1100"],
-  dorm: ["milestones", "11100"],
-  cs: ["practice days", "12456"],
-  fitness: ["workouts", "1246"],
-  prayer: ["check-ins", "123567"],
-};
-
-function SampleMetric({ area }) {
-  const key = area.starter_key;
-  if (!key || areas[key]?.name !== area.name || !metrics[key]) return <small>No project data</small>;
-  const [unit, pattern] = metrics[key];
-  const project = unit === "milestones";
-  const marks = project ? [...pattern].map(v => v === "1")
-    : Array.from({ length: 7 }, (_, i) => pattern.includes(i + 1));
-  return (
-    <div className="metric">
-      <div className={project ? "marks milestones" : "marks"} aria-hidden="true">
-        {marks.map((filled, i) => <i className={filled ? "filled" : ""} key={i} />)}
-      </div>
-      <span>{marks.filter(Boolean).length}{project && " of " + marks.length} {unit}{!project && " / wk"}</span>
-      <span className="sample-tag">Sample</span>
-    </div>
   );
 }
 
@@ -89,10 +62,9 @@ export function AreaOverview({ active, visible, weekly, today, week }) {
   const scoped = range === "Day" ? visible.filter(t => t.planned_day === today)
     : range === "Month" ? inMonth : weekly;
   const captions = {
-    Day: "Planned today · " + label(today, false),
-    Week: "Weekly tasks · " + weekLabel(week),
-    Month: "Planned in " + new Date(anchor + "T12:00:00").toLocaleDateString("en-US", { month: "long", year: "numeric" }),
-    Project: "Illustrative milestones and tracking",
+    Day: label(today, false),
+    Week: weekLabel(week),
+    Month: new Date(anchor + "T12:00:00").toLocaleDateString("en-US", { month: "long", year: "numeric" }),
   };
   return (
     <section className="focus">
@@ -109,10 +81,9 @@ export function AreaOverview({ active, visible, weekly, today, week }) {
         return (
           <a className="focus-row" key={area.id} href={"#" + area.slug} style={{ "--accent": area.color }}>
             <Icon /><b>{area.name}</b>
-            {range !== "Project" && <small>{items.length ? done + " / " + items.length + " done" : "No tasks"}</small>}
+            <small>{items.length ? done + " / " + items.length + " done" : "No tasks"}</small>
             <ChevronRight />
-            {range === "Project" ? <SampleMetric area={area} /> :
-              <span className="meter" aria-hidden="true"><i style={{ width: (items.length ? done / items.length * 100 : 0) + "%" }} /></span>}
+            <span className="meter" aria-hidden="true"><i style={{ width: (items.length ? done / items.length * 100 : 0) + "%" }} /></span>
           </a>
         );
       })}

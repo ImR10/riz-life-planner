@@ -12,6 +12,22 @@ import Summary from "./Summary";
 import { AreaOverview, PeriodPreview, ActivityGrid, WeekStrip } from "./Overview";
 import { heading, label, localDate, sunday, shift, weekLabel } from "./dates";
 
+const easternTime = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  hour: "numeric",
+  minute: "2-digit",
+  timeZoneName: "short",
+});
+
+function BannerClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return <time className="banner-clock" dateTime={now.toISOString()}>{easternTime.format(now)}</time>;
+}
+
 async function api(method, id, body) {
   const response = await fetch("/api/tasks" + (id ? "/" + id : ""), {
     method, headers: { "Content-Type": "application/json" },
@@ -59,7 +75,7 @@ export default function Home({ active, area, winter }) {
     setError("");
     setDraft(task);
   }
-  function add(planned_day = null) {
+  function add(planned_day = current ? today : week) {
     edit({ title: "", area_id: area?.id || "", week_start: week, planned_day,
       notes: "", due_date: null, completed: false });
   }
@@ -147,6 +163,7 @@ export default function Home({ active, area, winter }) {
         <div>
           {area && <span className="today-label"><Icon />{label(today)}</span>}
           <h1>{area?.name || heading(today)}</h1>
+          {!area && <BannerClock />}
           {area && tasks && <div className="progress">
             <progress aria-label="Weekly completion" max={weekly.length || 1} value={done} />
             {done} of {weekly.length} {weekly.length === 1 ? "task" : "tasks"} done {current ? "this week" : "for the selected week"}
