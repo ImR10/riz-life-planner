@@ -1,15 +1,18 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Contrast, House, Snowflake, Sun, Layers, Settings2 } from "lucide-react";
+import { Contrast, Snowflake, Sun, Layers, Settings2 } from "lucide-react";
 import { areas } from "./areas";
 import { SSRL } from "./AreaIcons";
+import AreaNav from "./AreaNav";
 import profile from "./assets/profile.png";
 import Manager, { request } from "./Manager";
 import Home from "./Home";
+import HomeViews, { homeViews } from "./HomeViews";
 import "@fontsource-variable/inter";
 import "./style.css";
 import "./overview.css";
 import "./daily.css";
+import "./calendar.css";
 
 function currentPage() {
   return location.hash.slice(1) || "home";
@@ -75,12 +78,13 @@ function App() {
     icon: a.name.toUpperCase() === "SSRL" ? SSRL : areas[a.starter_key]?.icon ?? Layers,
   }));
   const active = all.filter(a => !a.archived);
-  const pages = { home: { name: "Home", icon: House },
-    ...Object.fromEntries(active.map(a => [a.slug, a])) };
-  const page = Object.hasOwn(pages, route) ? route : "home";
+  const area = Object.hasOwn(homeViews, route) ? undefined : active.find(a => a.slug === route);
+  const page = area?.slug ?? "home";
+  const homeView = Object.hasOwn(homeViews, route) ? route : "home";
+  const View = area ? Home : homeViews[homeView].View;
 
   useEffect(() => {
-    document.querySelector("nav [aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    document.querySelector("header nav [aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [page, rows, route]);
   return (
     <>
@@ -111,26 +115,17 @@ function App() {
           >
             {winter ? <Snowflake aria-hidden="true" /> : <Sun aria-hidden="true" />}
           </button>
-          <nav aria-label="Planner areas">
-            {Object.entries(pages).map(([id, { name, icon: TabIcon, color }]) => (
-              <a
-                key={id}
-                style={{ "--accent": color }}
-                href={"#" + id}
-                aria-current={route !== "manage" && page === id ? "page" : undefined}
-              >
-                <TabIcon />
-                <span>{name}</span>
-              </a>
-            ))}
-          </nav>
+          <AreaNav areas={all} current={route === "manage" ? null : page} />
         </div>
       </header>
       <main>
         {error ? <section role="alert">{error} <button onClick={load}>Retry</button></section>
         : !rows ? <section role="status">Loading areas…</section>
         : route === "manage" ? <Manager areas={all} onSave={saved} />
-        : <Home active={active} area={page === "home" ? null : pages[page]} winter={winter} />}
+        : <>
+          {!area && <HomeViews current={homeView} />}
+          <View active={active} area={area} winter={winter} />
+        </>}
       </main>
     </>
   );

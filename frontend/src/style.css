@@ -156,6 +156,44 @@ nav a[aria-current] {
   font-weight: 700;
 }
 nav a:focus-visible { outline-offset: -3px; }
+.area-tab { position: relative; flex: none; }
+.area-tab a { padding-inline-end: 30px; }
+.area-tab .tab-grip {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 27px;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.area-tab .tab-grip:hover, .area-tab .tab-grip:focus-visible { color: var(--green); }
+.area-tab .tab-grip:focus-visible { outline-offset: -3px; }
+.area-tab .tab-grip svg { width: 15px; height: 15px; color: inherit; }
+.area-tab[data-dragging] a { opacity: .55; }
+.area-tab[data-dragging] .tab-grip { cursor: grabbing; }
+.area-tab[data-drop]::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 3px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--green);
+  pointer-events: none;
+}
+.area-tab[data-drop="before"]::after { left: 0; }
+.area-tab[data-drop="after"]::after { right: 0; }
+.tab-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
 .badge { color: color-mix(in srgb, var(--accent) 70%, var(--ink)); }
 button:hover, .areas a:hover { background: var(--bg); }
 small {

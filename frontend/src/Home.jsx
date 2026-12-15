@@ -11,11 +11,13 @@ import Daily from "./Daily";
 import Summary from "./Summary";
 import { AreaOverview, PeriodPreview, ActivityGrid, WeekStrip } from "./Overview";
 import { heading, label, localDate, sunday, shift, weekLabel } from "./dates";
+import { taskRequest as api } from "./taskApi";
 
 const easternTime = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
   hour: "numeric",
   minute: "2-digit",
+  second: "2-digit",
   timeZoneName: "short",
 });
 
@@ -26,21 +28,6 @@ function BannerClock() {
     return () => clearInterval(timer);
   }, []);
   return <time className="banner-clock" dateTime={now.toISOString()}>{easternTime.format(now)}</time>;
-}
-
-async function api(method, id, body) {
-  const response = await fetch("/api/tasks" + (id ? "/" + id : ""), {
-    method, headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body), signal: AbortSignal.timeout(10000),
-  });
-  if (response.status === 204) return;
-  const data = await response.json().catch(() => null);
-  if (!response.ok || !data) {
-    const detail = data?.detail;
-    throw new Error(Array.isArray(detail) ? detail[0].msg :
-      detail || "Tasks unavailable. Check FastAPI and the database migration.");
-  }
-  return data;
 }
 
 export default function Home({ active, area, winter }) {
