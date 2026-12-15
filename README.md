@@ -10,12 +10,28 @@ deadlines, and the weekly backlog together, with a tab for each life area.
 - [x] Home dashboard with a seven-day view, deadlines, and weekly backlog
 - [x] Prayer times and check-ins, workout splits, nutrition logs, and activity streaks
 - [x] On-demand Gemini summaries on Home
+- [x] Horizontal calendar with saved events, area layers, and prayer times
 - [ ] AI summaries on individual area tabs
 - [ ] Automatic task carry-forward, late warnings, and a weekly review
-- [ ] Full calendar, recurring tasks, custom periods, and goal tracking
+- [ ] Task-linked time blocks, recurring tasks, custom periods, and goal tracking
 - [ ] Running logs and dedicated CS practice tracking
 
 Already set up? Jump to [Start the app](#start-the-app).
+
+## Calendar
+
+Open **Home → Calendar** to add or edit events. Events use your browser's
+local time and are saved to PostgreSQL. Each active area is a layer. Hiding
+a layer only affects this browser. To see events from an archived area again,
+restore the area under **Manage areas** and enable its layer if it was hidden.
+
+Prayer markers use the location saved on the Dashboard Prayer card. Set your
+location there if the calendar has no prayer times. The Prayer layer controls
+marker visibility.
+
+For an existing installation, run the backend dependency install once to add
+the time-zone data package. The normal startup command then applies the
+calendar migration.
 
 ## First-time setup
 

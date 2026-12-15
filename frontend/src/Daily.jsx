@@ -2,8 +2,8 @@ import React, { useEffect, useState } from "react";
 import { Check, Flame, Dumbbell, MapPin, Salad, Plus, Trash2 } from "lucide-react";
 import { Mosque } from "./AreaIcons";
 import { label, weekday } from "./dates";
+import { fetchPrayerSchedule, prayerNames as prayers, readPrayerLocation as readLocation } from "./prayerSchedule";
 
-const prayers = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
 const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const macros = ["protein", "carbs", "fat"];
 
@@ -54,11 +54,6 @@ export default function Daily({ today, fitness, onHistory }) {
   );
 }
 
-function readLocation() {
-  try { return JSON.parse(localStorage.getItem("prayerLocation")); }
-  catch { return null; }
-}
-
 function Ring({ value, max, description, children }) {
   const fraction = max ? Math.min(1, value / max) : 0;
   return (
@@ -83,13 +78,7 @@ function Streak({ count, workout = false, title }) {
 }
 
 async function lookup(place, today, signal) {
-  const response = await fetch("/api/prayer-times/" + today, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(place), signal,
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail :
-    "Check the city and country and confirm the planner backend is running.");
+  const data = await fetchPrayerSchedule(place, today, signal);
   return {
     times: data.times.map(time => {
       const [h, m] = time.split(":");

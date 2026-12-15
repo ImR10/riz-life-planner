@@ -1,0 +1,85 @@
+import React, { useEffect, useRef, useState } from "react";
+import { localDate } from "./dates";
+import { eventRequest } from "./calendarApi";
+
+function localInput(value) {
+  const date = new Date(value);
+  return localDate(date) + "T" + date.toTimeString().slice(0, 5);
+}
+
+function toInstant(input, original) {
+  if (original && input === localInput(original)) return new Date(original);
+  const date = new Date(input);
+  if (!Number.isFinite(date.getTime()) || localInput(date) !== input) {
+    throw new Error("Choose a valid local date and time. Some times do not exist when clocks change.");
+  }
+  return date;
+}
+
+export default function EventForm({ event, day, active, close, changed }) {
+  const dialog = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { dialog.current.showModal(); }, []);
+
+  async function save(submit) {
+    submit.preventDefault();
+    const fields = new FormData(submit.currentTarget);
+    setError("");
+    setBusy(true);
+    try {
+      const start = toInstant(fields.get("starts_at"), event?.starts_at);
+      const end = toInstant(fields.get("ends_at"), event?.ends_at);
+      if (end <= start) throw new Error("End must be after start.");
+      const saved = await eventRequest(event ? "PUT" : "POST", event ? "/" + event.id : "", {
+        title: fields.get("title"),
+        area_id: Number(fields.get("area_id")),
+        starts_at: start.toISOString(),
+        ends_at: end.toISOString(),
+        notes: fields.get("notes"),
+      });
+      changed(saved);
+    } catch (problem) { setError(problem.message); }
+    finally { setBusy(false); }
+  }
+
+  async function remove() {
+    if (!window.confirm('Delete "' + event.title + '" permanently?')) return;
+    setError("");
+    setBusy(true);
+    try {
+      await eventRequest("DELETE", "/" + event.id);
+      changed(null);
+    } catch (problem) { setError(problem.message); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <dialog ref={dialog} aria-labelledby="event-heading" onCancel={e => {
+      e.preventDefault();
+      if (!busy) close();
+    }}>
+      <form className="task-form event-form" onSubmit={save}>
+        <h2 id="event-heading">{event ? "Edit event" : "New event"}</h2>
+        <label>Title<input name="title" required autoFocus maxLength={200} defaultValue={event?.title} /></label>
+        <div className="event-calendar-field">
+          <label htmlFor="event-calendar">Calendar</label>
+          <select id="event-calendar" name="area_id" required defaultValue={event?.area_id ?? active[0]?.id}>
+            {active.map(area => <option key={area.id} value={area.id}>{area.name}</option>)}
+          </select>
+        </div>
+        <label>Start<input type="datetime-local" name="starts_at" required
+          defaultValue={event ? localInput(event.starts_at) : day + "T09:00"} /></label>
+        <label>End<input type="datetime-local" name="ends_at" required
+          defaultValue={event ? localInput(event.ends_at) : day + "T10:00"} /></label>
+        <label>Notes (optional)<textarea name="notes" rows={3} maxLength={5000} defaultValue={event?.notes} /></label>
+        {error && <p role="alert">{error}</p>}
+        <div className="task-actions">
+          {event && <button type="button" className="delete-task" onClick={remove} disabled={busy}>Delete</button>}
+          <button type="button" onClick={close} disabled={busy}>Cancel</button>
+          <button className="primary" disabled={busy}>{busy ? "Saving…" : "Save event"}</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}

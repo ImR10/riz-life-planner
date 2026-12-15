@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from typing import Annotated
 
 from .db import connect
+from .calendar_events import router as calendar_router
 from .daily import router as daily_router
 from .prayer_times import router as prayer_router
 from .summary import router as summary_router
@@ -15,6 +16,7 @@ app.include_router(task_router)
 app.include_router(daily_router)
 app.include_router(prayer_router)
 app.include_router(summary_router)
+app.include_router(calendar_router)
 
 
 @app.get("/api/health")

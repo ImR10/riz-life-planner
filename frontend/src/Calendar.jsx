@@ -1,26 +1,13 @@
-import React, { useEffect, useRef, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Layers, ListTodo } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { CalendarDays, ChevronLeft, ChevronRight, Layers, ListTodo, Plus } from "lucide-react";
 import { label, localDate, shift, sunday, weekday, weekLabel } from "./dates";
 import { taskRequest } from "./taskApi";
 
-const hours = Array.from({ length: 24 }, (_, hour) => hour);
-const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const dayMinutes = 24 * 60;
+import CalendarTimeline, { weekdays } from "./CalendarTimeline";
+import EventForm from "./EventForm";
+import { eventRequest } from "./calendarApi";
+import { prayerWeek, readPrayerLocation } from "./prayerSchedule";
 const monthName = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
-
-// Illustrative time blocks live separately from task records. Offsets place
-// them in whichever week is being previewed.
-const previews = [
-  { id: "focus", dayOffset: 1, startMinute: 9 * 60, durationMinutes: 120, title: "Focus session", color: "mint" },
-  { id: "planning", dayOffset: 2, startMinute: 11 * 60 + 30, durationMinutes: 90, title: "Planning", color: "blue" },
-  { id: "practice", dayOffset: 4, startMinute: 10 * 60, durationMinutes: 180, title: "Practice session", color: "violet" },
-  { id: "review", dayOffset: 6, startMinute: 8 * 60 + 30, durationMinutes: 120, title: "Weekly review", color: "blue" },
-];
-
-function timeLabel(minutes) {
-  const hour = Math.floor(minutes / 60);
-  return (hour % 12 || 12) + ":" + String(minutes % 60).padStart(2, "0") + (hour < 12 ? " AM" : " PM");
-}
 
 function MiniMonth({ anchor, today, week, select }) {
   const first = anchor.slice(0, 8) + "01";
@@ -43,57 +30,6 @@ function MiniMonth({ anchor, today, week, select }) {
         })}
       </div>
     </div>
-  );
-}
-
-function Timeline({ week, today, minute, showSamples }) {
-  const scroller = useRef(null);
-  useEffect(() => {
-    const track = scroller.current.querySelector(".calendar-hours");
-    scroller.current.scrollLeft = track.offsetWidth * 7 / hours.length;
-  }, []);
-
-  return (
-    <section className="calendar-timeline" aria-label="Weekly calendar">
-      <div className="calendar-scroll" role="region" aria-label="Scrollable weekly timeline"
-        aria-describedby="calendar-scroll-help" tabIndex={0} ref={scroller}>
-        <div className="calendar-grid">
-          <div className="calendar-row calendar-hour-row">
-            <span className="calendar-day">Local time</span>
-            <div className="calendar-hours" aria-hidden="true">
-              {hours.map(hour => <span key={hour}>{hour % 12 || 12} {hour < 12 ? "AM" : "PM"}</span>)}
-            </div>
-          </div>
-          {weekdays.map((weekday, i) => {
-            const date = shift(week, i);
-            const isToday = today === date;
-            const blocks = showSamples ? previews.filter(block => block.dayOffset === i) : [];
-            return (
-              <div className="calendar-row" key={date} data-today={isToday || undefined}>
-                <time className="calendar-day" dateTime={date} aria-current={isToday ? "date" : undefined}>
-                  <span>{weekday}</span><b>{Number(date.slice(-2))}</b>
-                  {isToday && <span className="calendar-today">Today</span>}
-                </time>
-                <div className="calendar-lane">
-                  {blocks.map(block => {
-                    const times = timeLabel(block.startMinute) + " – " + timeLabel(block.startMinute + block.durationMinutes);
-                    return <div className="calendar-block" key={block.id} data-color={block.color}
-                      style={{ left: block.startMinute / dayMinutes * 100 + "%",
-                        width: block.durationMinutes / dayMinutes * 100 + "%" }}>
-                      <b>{block.title}</b>
-                      <span>Sample · {times}</span>
-                    </div>;
-                  })}
-                  {isToday && <span className="calendar-now" style={{ left: minute / dayMinutes * 100 + "%" }}
-                    aria-hidden="true" title={"Now, " + timeLabel(minute)} />}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-      <p className="calendar-footnote" id="calendar-scroll-help">Scroll horizontally to see all 24 hours. Sample blocks are for preview only.</p>
-    </section>
   );
 }
 
@@ -150,15 +86,88 @@ function CalendarTasks({ active, week }) {
 export default function Calendar({ active }) {
   const [now, setNow] = useState(() => new Date());
   const [selected, select] = useState(null);
-  const [showSamples, setShowSamples] = useState(true);
+  const [hidden, setHidden] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("planner-hidden-layers"));
+      return Array.isArray(saved) ? saved : [];
+    } catch { return []; }
+  });
+  const [location, setLocation] = useState(readPrayerLocation);
+  const [eventResult, setEventResult] = useState(null);
+  const [prayerResult, setPrayerResult] = useState(null);
+  const [eventRevision, refreshEvents] = useState(0);
+  const [prayerRevision, retryPrayer] = useState(0);
+  const [editor, edit] = useState(null);
+  const [notice, setNotice] = useState("");
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 15000);
     return () => clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    try { localStorage.setItem("planner-hidden-layers", JSON.stringify(hidden)); }
+    catch { /* Layer filters remain available for the current session. */ }
+  }, [hidden]);
+  useEffect(() => {
+    function syncLocation(event) {
+      if (event.key === "prayerLocation" || event.key === null) setLocation(readPrayerLocation());
+    }
+    window.addEventListener("storage", syncLocation);
+    return () => window.removeEventListener("storage", syncLocation);
   }, []);
   const today = localDate(now);
   const anchor = selected ?? today;
   const week = sunday(anchor);
   const minute = now.getHours() * 60 + now.getMinutes();
+  const byId = new Map(active.map(area => [area.id, area]));
+  const prayerArea = active.find(area => area.starter_key === "prayer");
+  const prayerVisible = !!prayerArea && !hidden.includes(prayerArea.id);
+  const eventKey = week + "/" + eventRevision;
+  const prayerKey = JSON.stringify([week, location, prayerRevision]);
+
+  useEffect(() => {
+    let ignore = false;
+    const bounds = new URLSearchParams({
+      start: new Date(week + "T00:00").toISOString(),
+      end: new Date(shift(week, 7) + "T00:00").toISOString(),
+    });
+    eventRequest("GET", "?" + bounds).then(items => {
+      if (!ignore) setEventResult({ key: eventKey, items });
+    }).catch(error => {
+      if (!ignore) setEventResult({ key: eventKey, error: error.message });
+    });
+    return () => { ignore = true; };
+  }, [week, eventKey]);
+
+  useEffect(() => {
+    if (!prayerVisible || !location) return;
+    let ignore = false;
+    prayerWeek(location, week).then(result => {
+      if (!ignore) setPrayerResult({ key: prayerKey, ...result });
+    }).catch(() => {
+      if (!ignore) setPrayerResult({ key: prayerKey, markers: [], partial: true });
+    });
+    return () => { ignore = true; };
+  }, [prayerVisible, location, week, prayerKey]);
+
+  const eventData = eventResult?.key === eventKey ? eventResult : null;
+  const events = (eventData?.items ?? []).filter(event => byId.has(event.area_id) && !hidden.includes(event.area_id));
+  const prayerData = prayerResult?.key === prayerKey ? prayerResult : null;
+  const prayers = prayerVisible ? prayerData?.markers ?? [] : [];
+
+  function changed(event) {
+    edit(null);
+    if (event) {
+      const start = new Date(event.starts_at);
+      if (start >= new Date(shift(week, 7) + "T00:00") ||
+          new Date(event.ends_at) <= new Date(week + "T00:00")) {
+        select(localDate(start));
+      }
+      setNotice(hidden.includes(event.area_id) ? "Event saved to a hidden layer." : "Event saved.");
+    } else {
+      setNotice("Event deleted.");
+    }
+    refreshEvents(n => n + 1);
+  }
 
   return (
     <div className="calendar-view">
@@ -171,6 +180,8 @@ export default function Calendar({ active }) {
           <button type="button" aria-label="Previous calendar week" onClick={() => select(shift(anchor, -7))}><ChevronLeft aria-hidden="true" /></button>
           <button type="button" aria-label="Next calendar week" onClick={() => select(shift(anchor, 7))}><ChevronRight aria-hidden="true" /></button>
           <button type="button" onClick={() => { setNow(new Date()); select(null); }}>Today</button>
+          <button type="button" className="primary calendar-new" disabled={!active.length}
+            onClick={() => { setNotice(""); edit({}); }}><Plus aria-hidden="true" /> New event</button>
         </div>
       </div>
       <div className="calendar-layout">
@@ -178,18 +189,36 @@ export default function Calendar({ active }) {
           <MiniMonth {...{ anchor, today, week, select }} />
           <div className="calendar-layers">
             <h2><Layers aria-hidden="true" />My calendars</h2>
-            <label className="calendar-sample-filter"><input type="checkbox" checked={showSamples}
-              onChange={event => setShowSamples(event.target.checked)} /> Show sample blocks</label>
-            {active.length > 0 && <ul className="calendar-area-list" aria-label="Area layer previews">
-              {active.map(area => <li key={area.id} className="calendar-area-label"
-                style={{ "--area-color": area.color }}>{area.name}</li>)}
-            </ul>}
-            <p>Area layers are previews. Time blocks aren't saved in this version.</p>
+            {active.length ? <ul className="calendar-area-list">
+              {active.map(area => <li key={area.id}><label className="calendar-layer-toggle">
+                <input type="checkbox" checked={!hidden.includes(area.id)} onChange={event => {
+                  const shown = event.target.checked;
+                  setHidden(ids => shown ? ids.filter(id => id !== area.id) : [...ids, area.id]);
+                }} />
+                <span className="calendar-area-label" style={{ "--area-color": area.color }}>{area.name}</span>
+              </label></li>)}
+            </ul> : <p>Create or restore an area to add events.</p>}
+            {prayerVisible && (!location
+              ? <p>Set your location on the <a href="#home">Dashboard Prayer card</a> to see prayer times.</p>
+              : !prayerData ? <p role="status">Loading prayer times…</p>
+              : prayerData.partial ? <div className="calendar-inline-message">
+                <p role="status">{prayers.length ? "Some prayer times are unavailable." : "Prayer times are unavailable."}</p>
+                <button type="button" onClick={() => retryPrayer(n => n + 1)}>Retry</button>
+              </div> : <p className="calendar-prayer-key">Magenta markers show prayer times.</p>)}
           </div>
         </aside>
-        <Timeline {...{ week, today, minute, showSamples }} />
+        <div className="calendar-center">
+          {eventData?.error ? <div className="calendar-inline-message" role="alert">
+            {eventData.error} <button type="button" onClick={() => refreshEvents(n => n + 1)}>Retry</button>
+          </div> : !eventData ? <p className="calendar-status" role="status">Loading events…</p> :
+            !events.length ? <p className="calendar-status" role="status">No visible events this week.</p> : null}
+          {notice && <p className="calendar-status" role="status">{notice}</p>}
+          <CalendarTimeline {...{ week, today, minute, events, prayers, byId, prayerVisible }}
+            edit={event => { setNotice(""); edit({ event }); }} />
+        </div>
         <CalendarTasks {...{ active, week }} />
       </div>
+      {editor && <EventForm event={editor.event} day={anchor} active={active} close={() => edit(null)} changed={changed} />}
     </div>
   );
 }
