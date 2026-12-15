@@ -9,9 +9,12 @@ export function PeriodPreview({ today }) {
   const remaining = (Date.parse(end) - Date.parse(today)) / 86400000 + 1;
   return (
     <aside className="period" aria-label="Sample period">
-      <div><Snowflake /><b>Winter Break</b></div>
-      <span>Dec 13, 2026 – Jan 14, 2027 · <b>{today < start ? "Upcoming" : remaining <= 0 ? "Ended" :
-        remaining === 1 ? "Last day" : remaining + " days left"}</b></span>
+      <div>
+        <Snowflake aria-hidden="true" /><b>Winter Break</b>
+        <span className="period-remaining">{today < start ? "Upcoming" : remaining <= 0 ? "Ended" :
+          remaining === 1 ? "Last day" : remaining + " days left"}</span>
+      </div>
+      <span>Dec 13, 2026 – Jan 14, 2027</span>
     </aside>
   );
 }

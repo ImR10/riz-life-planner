@@ -13,6 +13,7 @@
 .period div { gap: 8px; }
 .period svg { color: var(--green); }
 .period span { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.period .period-remaining { margin: 0 0 0 auto; padding-left: 4px; color: var(--green); font-weight: 650; white-space: nowrap; }
 .overview, .planner-column, .focus-column, .agenda {
   display: grid;
   gap: 14px;
@@ -191,8 +192,8 @@
     mask-image: linear-gradient(black calc(100% - 40px), transparent);
   }
   .home-banner .period b { white-space: nowrap; }
-  .home-banner .period { max-width: 64%; padding: 6px 9px; font-size: 12px; }
-  .home-banner .period span { margin: 0; }
+  .home-banner .period { max-width: 100%; padding: 6px 9px; font-size: 12px; }
+  .home-banner .period > span { margin-top: 3px; }
   .home-banner .period svg { display: none; }
   .home-banner.task-hero > div { max-width: 100%; }
 
@@ -201,9 +202,75 @@
   .bar strong { font-size: 14px; }
   .task-actions button { padding: 0 7px; }
 }
-/* Keep the winter tint mostly in the gaps between cards. */
+.ai-summary {
+  position: relative;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  padding: 0 clamp(15px, 2vw, 24px) 18px;
+  border-color: color-mix(in srgb, var(--ridge) 50%, var(--line));
+  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--snow) 60%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--snow) 32%, transparent),
+    0 3px 10px #0817220d;
+}
+.summary-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--line);
+}
+.ai-summary h2 { height: auto; border: 0; }
+.ai-summary form, .ai-summary label { display: flex; align-items: center; gap: 8px; }
+.ai-summary form { flex-wrap: wrap; margin-top: 15px; gap: 10px 16px; }
+.ai-summary form button { margin-left: auto; padding-inline: 16px; }
+.ai-summary label { font-weight: 550; color: var(--muted); }
+.summary-select { position: relative; }
+.summary-select svg {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--green);
+  pointer-events: none;
+}
+.ai-summary select {
+  appearance: none;
+  min-width: 120px;
+  min-height: 44px;
+  padding: 0 32px 0 12px;
+  background: color-mix(in srgb, var(--mist) 50%, var(--panel));
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: inherit;
+}
+.ai-summary select:not(:disabled) { cursor: pointer; }
+.ai-summary select:hover, .ai-summary select:focus-visible { border-color: var(--green); }
+.ai-summary p { margin: 8px 0 0; }
+.summary-meta { color: var(--muted); font-size: 12px; }
+
 body:has(.daily, .overview) {
   background: linear-gradient(135deg, transparent 15%, color-mix(in srgb, var(--sky) 12%, transparent), transparent 85%);
+}
+.overview { position: relative; }
+.overview > .dashboard-flake {
+  position: absolute;
+  z-index: 3;
+  width: 13px;
+  height: 13px;
+  color: var(--ridge);
+  opacity: .68;
+  pointer-events: none;
+}
+.flake-start { left: -16px; top: 34%; transform: rotate(14deg); }
+.flake-end { right: -16px; top: 56%; transform: rotate(-17deg); }
+.overview > .flake-bottom { right: 29%; bottom: -13px; width: 11px; height: 11px; }
+@media (max-width: 760px) {
+  .overview > .dashboard-flake { width: 9px; height: 9px; }
+  .flake-start { left: -10px; }
+  .flake-end { right: -10px; }
 }
 :is(.overview, .daily) section {
   background: color-mix(in srgb, var(--panel) 94%, transparent);
@@ -216,7 +283,8 @@ body:has(.daily, .overview) {
 /* Anchor the snow to grid tracks so it sits outside the scrolling panes. */
 .agenda, .planner-column, .focus-column, .daily { position: relative; }
 .agenda::before, .agenda::after, .planner-column::after,
-.focus-column::before, .focus-column::after, .daily::before, .daily::after {
+.focus-column::before, .focus-column::after, .daily::before, .daily::after,
+.ai-summary::before, .ai-summary::after {
   content: "";
   position: absolute;
   grid-area: 1 / 1 / span 1 / span 1;
@@ -229,6 +297,14 @@ body:has(.daily, .overview) {
   pointer-events: none;
   z-index: 2;
 }
+.ai-summary::before {
+  width: 52px;
+  left: -3px;
+  right: auto;
+  top: -7px;
+  transform: scaleX(-1);
+}
+.ai-summary::after { width: 82px; top: -10px; }
 .agenda::before { width: 88px; top: -11px; }
 .agenda::after { grid-column: 3 / span 1; width: 60px; top: -7px; }
 .planner-column::after, .focus-column::after { grid-row: 2; }

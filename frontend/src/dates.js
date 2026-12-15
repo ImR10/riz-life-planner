@@ -18,7 +18,7 @@ const label = (day, showYear = true) => parse(day).toLocaleDateString("en-US", {
 const weekFormat = new Intl.DateTimeFormat("en-US", {
   month: "short", day: "numeric", year: "numeric",
 });
-const weekLabel = start => weekFormat.formatRange(parse(start), parse(shift(start, 6)));
+const weekLabel = (start, end = shift(start, 6)) => weekFormat.formatRange(parse(start), parse(end));
 const heading = day => parse(day).toLocaleDateString("en-US", {
   weekday: "long", month: "long", day: "numeric", year: "numeric",
 });

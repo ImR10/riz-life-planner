@@ -221,6 +221,48 @@ For trusted private Wi-Fi testing, use `npm.cmd run dev -- --host 0.0.0.0`
 and open the Network URL on your iPhone. Anyone who can reach Vite can
 edit your areas. Keep it off public networks.
 
+## AI Summary on Home
+
+In your existing `backend/.env`, set `GEMINI_API_KEY` to your key and
+`GEMINI_MODEL` to the model ID you want to use. Leave your database settings
+in place. Check model access and free-tier limits for your project in
+[Google AI Studio](https://aistudio.google.com/usage). Google lists
+`gemini-3.5-flash-lite` as a free-tier option, subject to project availability
+and quota. See [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing).
+
+Stop the existing backend with Ctrl+C. From the project root in Windows
+PowerShell, restart it with the following commands. Keep the frontend running.
+
+```powershell
+Set-Location backend
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8010 --reload
+```
+
+In Git Bash, use these commands from the project root.
+
+```bash
+cd backend
+.venv/Scripts/python.exe -m uvicorn app.main:app --port 8010 --reload
+```
+
+Open Home, pick a scope, and click **Generate Summary**. To test with a known
+task, choose Today after adding a task with today's planned day or due date.
+Today matches planned days and due dates. This Week follows Sunday through
+Saturday, and This Month uses the calendar month. Those longer scopes also
+include backlog tasks assigned to overlapping weeks. Archived areas are
+excluded from every scope.
+
+FastAPI reads tasks from PostgreSQL and calculates current status counts.
+It sends Gemini dates, counts, and up to 24 task records with titles, area
+names, and scheduling and completion fields. Task notes and daily logs are
+excluded. Keep information you don't want sent to Google out of task titles
+and area names when using this feature. The key stays on the backend.
+
+Generation runs only when requested and skips Gemini for empty scopes.
+The response is read-only and stays on the page until you navigate away,
+change scope, or refresh. CI tests the endpoint using disposable PostgreSQL
+and mocks Gemini.
+
 ## Continuous integration (CI)
 
 CI automatically checks changes in clean environments. On pushes and pull

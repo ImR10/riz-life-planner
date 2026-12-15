@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from "react";
 import {
   CalendarDays, Clock3, Flag, Inbox, ChevronLeft, ChevronRight,
-  Plus, Pencil, Trash2,
+  Plus, Pencil, Snowflake, Trash2,
 } from "lucide-react";
 
 import Landscape from "./Landscape";
 import TaskForm from "./TaskForm";
 import Daily from "./Daily";
+import Summary from "./Summary";
 import { AreaOverview, PeriodPreview, ActivityGrid, WeekStrip } from "./Overview";
 import { heading, label, localDate, sunday, shift, weekLabel } from "./dates";
 
@@ -153,6 +154,7 @@ export default function Home({ active, area }) {
         {!area && <PeriodPreview today={today} />}
       </div>
       {area?.starter_key === "fitness" && <Daily key={today + "-fitness"} today={today} fitness />}
+      {!area && <Summary today={today} />}
       {!active.length ? <section><p>No active areas.</p><a href="#manage">Create or restore an area</a></section>
       : !tasks ? <section role="status">{error || "Loading tasks…"}
         {error && <button onClick={() => setRetry(retry + 1)}>Retry</button>}</section>
@@ -170,6 +172,9 @@ export default function Home({ active, area }) {
           save={change} remove={() => change(draft, true)} cancel={() => edit(null)} error={error} busy={busy} />}
         {area ? <div className="pair task-pair">{agenda}{otherDays}</div> : (
           <div className="overview">
+            <Snowflake className="dashboard-flake flake-start" aria-hidden="true" />
+            <Snowflake className="dashboard-flake flake-end" aria-hidden="true" />
+            <Snowflake className="dashboard-flake flake-bottom" aria-hidden="true" />
             <div className="planner-column">
               <div className="agenda">{agenda}</div>
               <WeekStrip {...{ today, week, visible, byId, edit, add, busy }} />
