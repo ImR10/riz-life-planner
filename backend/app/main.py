@@ -5,10 +5,14 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from typing import Annotated
 
 from .db import connect
+from .daily import router as daily_router
+from .prayer_times import router as prayer_router
 from .tasks import router as task_router
 
 app = FastAPI(title="Riz Planner")
 app.include_router(task_router)
+app.include_router(daily_router)
+app.include_router(prayer_router)
 
 
 @app.get("/api/health")

@@ -1,5 +1,9 @@
 # Riz Planner · Phase 3A
 
+**Already set up?** Start with [PowerShell](#manual-startup-in-powershell)
+or [Git Bash](#manual-startup-in-git-bash). For a new machine, follow
+[first-time Windows setup](#first-time-windows-setup).
+
 Open http://localhost:5173 and select **Manage areas** to create, edit, archive
 or restore areas. Names are trimmed, 1–80 characters and unique ignoring case,
 including archived names. Swipe the tabs horizontally on narrow screens.
@@ -8,15 +12,15 @@ Theme preference stays in browser storage.
 ## Tasks and weekly planning
 
 For an existing installation, run the backend startup commands below.
-The migration runner applies 002_tasks.sql once and keeps existing areas.
+The migration runner applies pending SQL files once. Migration 003 keeps planned dates and due dates intact. Backlog tasks use the Sunday before their previous Monday start.
 Restart FastAPI after upgrading. No new dependencies or seed data are needed.
 
 - **Add task** on Home lets you choose an active area. An area tab locks the
   form to that area. Edit on Home to reassign a task. Titles are required
   (up to 200 characters) and notes are optional (up to 5,000 characters).
-- Weeks run Monday through Sunday using the browser's local calendar.
+- Weeks run Sunday through Saturday using the browser's local calendar.
   Use the arrows or **This week**. In the editor, picking a date sets its
-  Monday as the week start. Changing weeks keeps the planned weekday.
+  Sunday as the week start. Changing weeks keeps the planned weekday.
 - **Planned day** controls when you intend to work on a task. Choose
   **Weekly backlog** to clear it. **Due date** is independent and can be
   outside the week. Upcoming due dates lists unfinished tasks due today
@@ -42,9 +46,9 @@ and due_date. Movement history would need separate storage.
 Once setup is complete, choose manual or automatic startup. Your areas
 survive restarts. Skip dependency installs and seeding on normal days.
 
-### Manual startup on this PC
+### Manual startup in PowerShell
 
-Open the project folder in VS Code and open two PowerShell terminals
+Open the project folder in Cursor or VS Code and open two PowerShell terminals
 at the project root. If you use native PostgreSQL, start its service
 and skip both Docker commands.
 
@@ -70,26 +74,41 @@ npm.cmd run dev
 
 Open [Riz Planner](http://localhost:5173) or use the Local URL printed by
 Vite. Keep both terminals open while using the app. To check all three
-services, open [the areas API](http://localhost:5173/api/areas) through
-Vite. A JSON list, even `[]`, means the connection works.
+services, open [areas](http://localhost:5173/api/areas) and
+[tasks](http://localhost:5173/api/tasks) through Vite. Both should return
+JSON lists, even if empty. If Vite picked another port, use it for both links.
 
 **To stop**, press Ctrl+C in each terminal. To stop PostgreSQL too,
 run `docker compose stop` in the backend terminal. Your data stays in
 the Docker volume.
 
-### If Vite reports ECONNREFUSED 127.0.0.1:8010
+### Manual startup in Git Bash
 
-Check the backend terminal for errors. In VS Code, choose **PowerShell**
-from the terminal dropdown for the commands above. If you use Git Bash,
-run these commands from the project root after Docker Desktop starts.
+For the Docker setup on this PC, open two Git Bash terminals at the
+project root. Skip these steps if the servers are already running.
+
+**Terminal 1 — PostgreSQL and FastAPI**
 
 ```bash
-cd backend
-docker compose up -d --wait &&
+cd backend &&
+  docker desktop start &&
+  docker compose up -d --wait &&
   .venv/Scripts/python.exe -m app.db &&
   .venv/Scripts/python.exe -m uvicorn app.main:app --port 8010 --reload
 ```
 
+**Terminal 2 — React** (after FastAPI reports `Application startup complete`)
+
+```bash
+cd frontend && npm run dev
+```
+
+Open the **Local** URL printed by Vite (usually http://localhost:5173).
+Keep both terminals open. Press Ctrl+C in each to stop the servers.
+
+### If Vite reports ECONNREFUSED 127.0.0.1:8010
+
+Check Terminal 1 for errors. FastAPI must be listening on port 8010.
 Use the existing Windows virtual environment. On this PC, plain
 `python -m venv .venv` can replace it with MSYS2 Python, which cannot
 install the required psycopg binary. For a fresh environment use
@@ -196,7 +215,7 @@ npm.cmd run dev
 ```
 
 Visit http://localhost:5173 or the URL Vite prints. The proxy expects FastAPI
-on 8010 because port 8000 is occupied on this PC. Connected checks FastAPI.
+on 8010 because port 8000 is occupied on this PC. The header shows Offline if FastAPI stops responding.
 Open http://localhost:5173/api/areas to check database access too.
 For trusted private Wi-Fi testing, use `npm.cmd run dev -- --host 0.0.0.0`
 and open the Network URL on your iPhone. Anyone who can reach Vite can

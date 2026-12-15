@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { House, Moon, Sun, Layers } from "lucide-react";
+import { House, Moon, Sun, Layers, Settings2 } from "lucide-react";
 import { areas } from "./areas";
 import Manager, { request } from "./Manager";
 import Home from "./Home";
 import "@fontsource-variable/inter";
 import "./style.css";
+import "./overview.css";
+import "./daily.css";
 
 function currentPage() {
   return location.hash.slice(1) || "home";
@@ -29,11 +31,7 @@ function Connection() {
     const timer = setInterval(check, 15000);
     return () => clearInterval(timer);
   }, []);
-  return (
-    <small role="status" className={status} title="Backend connection">
-      {status}
-    </small>
-  );
+  return status === "Offline" && <small role="status" className="Offline">Offline</small>;
 }
 
 function App() {
@@ -88,7 +86,18 @@ function App() {
             </svg>
             Riz Planner
           </strong>
-          <nav>
+          <Connection />
+          <a className="manage-link" href={route === "manage" ? "#home" : "#manage"}
+            aria-label={route === "manage" ? "Back to Home" : "Manage areas"}>
+            <Settings2 /><span>{route === "manage" ? "Back to Home" : "Manage areas"}</span>
+          </a>
+          <button
+            aria-label={"Use " + (dark ? "light" : "dark") + " theme"}
+            onClick={() => setDark(!dark)}
+          >
+            {dark ? <Sun /> : <Moon />}
+          </button>
+          <nav aria-label="Planner areas">
             {Object.entries(pages).map(([id, { name, icon: TabIcon, color }]) => (
               <a
                 key={id}
@@ -101,21 +110,9 @@ function App() {
               </a>
             ))}
           </nav>
-          <Connection />
-          <button
-            aria-label={"Use " + (dark ? "light" : "dark") + " theme"}
-            onClick={() => setDark(!dark)}
-          >
-            {dark ? <Sun /> : <Moon />}
-          </button>
         </div>
       </header>
       <main>
-        <div className="tools">
-          <a href={route === "manage" ? "#home" : "#manage"}>
-            {route === "manage" ? "Back to Home" : "Manage areas"}
-          </a>
-        </div>
         {error ? <section role="alert">{error} <button onClick={load}>Retry</button></section>
         : !rows ? <section role="status">Loading areas…</section>
         : route === "manage" ? <Manager areas={all} onSave={saved} />

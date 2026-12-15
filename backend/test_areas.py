@@ -1,6 +1,5 @@
 """PostgreSQL integration tests. Only the disposable test service is eligible."""
 
-import os
 import unittest
 from contextlib import nullcontext
 from unittest.mock import patch
@@ -9,22 +8,9 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from app import db, main
+from test_support import setup_test_database
 
-# Fixed local test endpoint. Never derive this from the app's .env.
-TEST_URL = "postgresql://planner_test:disposable_test_only@127.0.0.1:55432/planner_test"
-
-
-def setUpModule():
-    env = patch.dict(os.environ, DATABASE_URL=TEST_URL)
-    env.start()
-    unittest.addModuleCleanup(env.stop)
-    with db.connect() as connection:
-        identity = connection.execute(
-            "SELECT current_database() AS db, current_user AS role"
-        ).fetchone()
-        if identity != {"db": "planner_test", "role": "planner_test"}:
-            raise RuntimeError("Refusing to migrate or test a non-test database")
-        db.migrate(connection)
+setUpModule = setup_test_database
 
 
 class AreaApiTests(unittest.TestCase):
