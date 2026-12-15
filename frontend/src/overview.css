@@ -1,4 +1,4 @@
-.home-banner, .period div, .filters, .activity-key, .activity-key span, .trend {
+.home-banner, .period div, .filters, .activity-key, .activity-key span {
   display: flex;
   align-items: center;
 }
@@ -90,7 +90,7 @@
 .filters button { flex: 1; padding: 0 5px; height: 34px; border: none; background: transparent; color: var(--muted); font-size: 12px; border-radius: 7px; }
 .filters button:hover { color: var(--ink); }
 .filters button[aria-pressed=true] { background: var(--panel); color: var(--green); font-weight: 650; box-shadow: 0 1px 3px #122c4018; }
-.scope, .activity-key, .trend-caption, .trend time, .metric, .sample-tag { font-size: 12px; color: var(--muted); }
+.scope, .activity-key, .metric, .sample-tag { font-size: 12px; color: var(--muted); }
 .scope { margin: 12px 0 6px; }
 .focus .focus-row {
   display: grid;
@@ -109,9 +109,6 @@
 .meter i { display: block; height: 100%; background: var(--tone); }
 .metric { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
 .sample-tag { margin-left: auto; font-weight: 500; letter-spacing: 0; }
-.workouts { padding: 10px 14px; color: var(--muted); font-size: 13px; }
-.workouts summary { cursor: pointer; }
-.workouts svg { vertical-align: middle; }
 .overview :focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
 
 .marks { grid-column: 1 / -1; display: flex; gap: 5px; }
@@ -127,43 +124,33 @@
   border: 2px solid var(--tone);
 }
 .milestones i:not(.filled) { background: var(--panel); }
+.history { display: grid; grid-template-rows: auto auto 1fr auto; }
+.history .streak { margin-left: auto; }
 .heatmap {
   display: grid;
-  grid-template-columns: 32px repeat(24, minmax(0, 1fr));
-  gap: 4px;
+  grid-template-columns: 24px repeat(24, minmax(0, 1fr));
+  gap: 2px;
 }
 .week-column {
   display: grid;
-  grid-template-rows: 18px repeat(7, 16px);
+  grid-template-rows: 18px repeat(7, minmax(14px, 1fr));
   grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
-  font-size: 11px;
+  gap: 2px;
+  font-size: 10px;
   color: var(--muted);
 }
 .week-column i, .activity-key i { border-radius: 3px; background: var(--line); }
 .history [data-level="1"] { background: color-mix(in srgb, var(--green) 36%, var(--panel)); }
 .history [data-level="2"] { background: color-mix(in srgb, var(--green) 58%, var(--panel)); }
-.history [data-level="3"] { background: color-mix(in srgb, var(--green) 80%, var(--panel)); }
-.history [data-level="4"] { background: var(--green); }
+.history [data-level="3"] { background: var(--green); }
 .activity-key [data-level="1"] { margin-left: 6px; }
 .activity-key { justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 14px 0 8px; }
 .activity-key i { width: 12px; height: 12px; margin-right: 6px; }
-.trend-caption { margin: 20px 0 0; }
-.trend { height: 188px; align-items: end; justify-content: space-between; gap: 6px; }
-.trend div { flex: 1; text-align: center; font-variant-numeric: tabular-nums; }
-.trend i {
-  display: block; width: 62%; max-width: 32px; margin: 7px auto;
-  border-radius: 5px 5px 0 0; background: color-mix(in srgb, var(--green) 70%, var(--panel));
-}
-.trend div:last-child i { background: var(--green); }
-.heatmap { grid-template-columns: 24px repeat(24, minmax(0, 1fr)); gap: 2px; }
-.week-column { grid-template-rows: 16px repeat(7, 11px); gap: 2px; font-size: 10px; }
-.trend { gap: 2px; height: 150px; }
-.trend time { font-size: 10px; }
 .activity-key { font-size: 11px; }
 .welcome { flex-basis: 100%; margin: 0; font-size: 21px; letter-spacing: -.5px; }
 .bar .manage-link { margin-left: auto; }
 @media (min-width: 1101px) {
+  .focus-column { grid-template-rows: auto 1fr; }
   .planner-column { grid-template-rows: auto 1fr; }
   .glance { display: grid; grid-template-rows: auto 1fr; }
 }

@@ -13,7 +13,7 @@ STARTERS = [
     ("rivet", "Rivet", "#3565d6"),
     ("dorm", "dormOS", "#8152cb"),
     ("cs", "CS Prep", "#0a7998"),
-    ("fitness", "Fitness", "#bc541d"),
+    ("fitness", "Activity", "#bc541d"),
     ("prayer", "Prayer", "#a36a08"),
 ]
 

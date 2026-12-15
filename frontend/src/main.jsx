@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { House, Moon, Sun, Layers, Settings2 } from "lucide-react";
 import { areas } from "./areas";
+import { SSRL } from "./AreaIcons";
+import profile from "./assets/profile.png";
 import Manager, { request } from "./Manager";
 import Home from "./Home";
 import "@fontsource-variable/inter";
@@ -64,7 +66,7 @@ function App() {
   }
   const all = (rows ?? []).map(a => ({
     ...a, slug: a.starter_key ?? "area-" + a.id,
-    icon: areas[a.starter_key]?.icon ?? Layers,
+    icon: a.name.toUpperCase() === "SSRL" ? SSRL : areas[a.starter_key]?.icon ?? Layers,
   }));
   const active = all.filter(a => !a.archived);
   const pages = { home: { name: "Home", icon: House },
@@ -79,11 +81,7 @@ function App() {
       <header>
         <div className="bar">
           <strong>
-            <svg width="31" height="31" viewBox="0 0 32 32" aria-hidden="true">
-              <rect width="32" height="32" rx="9" fill="#138469" />
-              <path fill="white" d="M5 23 13 8h5l-8 15zm8 0 8-15h5l-8 15z" />
-              <circle cx="24" cy="21" r="2.6" fill="#abefc4" />
-            </svg>
+            <img className="profile" src={profile} alt="" />
             Riz Planner
           </strong>
           <Connection />

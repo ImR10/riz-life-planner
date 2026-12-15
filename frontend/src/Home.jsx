@@ -7,7 +7,7 @@ import {
 import Landscape from "./Landscape";
 import TaskForm from "./TaskForm";
 import Daily from "./Daily";
-import { AreaOverview, PeriodPreview, ActivityPreview, WeekStrip } from "./Overview";
+import { AreaOverview, PeriodPreview, ActivityGrid, WeekStrip } from "./Overview";
 import { heading, label, localDate, sunday, shift, weekLabel } from "./dates";
 
 async function api(method, id, body) {
@@ -26,6 +26,7 @@ async function api(method, id, body) {
 }
 
 export default function Home({ active, area }) {
+  const [history, setHistory] = useState(null);
   const [today, setToday] = useState(() => localDate(new Date()));
   const [selected, select] = useState(null);
   const week = selected || sunday(today);
@@ -175,12 +176,12 @@ export default function Home({ active, area }) {
             </div>
             <div className="focus-column">
               <AreaOverview {...{ active, visible, weekly, today, week }} />
-              <ActivityPreview />
+              <ActivityGrid today={today} history={history} />
             </div>
           </div>
         )}
       </>}
-      {!area && <Daily key={today} today={today} />}
+      {!area && <Daily key={today} today={today} onHistory={setHistory} />}
     </>
   );
 }

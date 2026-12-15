@@ -23,8 +23,17 @@ def prayer_times(day: date, place: Location):
     stamp = day.strftime("%d-%m-%Y")
     city = place.model_dump(exclude_defaults=True)
     address = ", ".join(filter(None, (place.city, place.state, place.country)))
+    # Both text endpoints depend on the same geocoder. Use the city center
+    # for Acworth, GA and ISNA (method 2) for North American prayer times.
+    lookups = [("timingsByCity", city), ("timingsByAddress", {"address": address})]
+    if (
+        place.city.casefold() == "acworth"
+        and place.state.casefold() in {"ga", "georgia"}
+        and place.country.casefold().replace(".", "") in {"us", "usa", "united states", "united states of america"}
+    ):
+        lookups = [("timings", {"latitude": 34.0659, "longitude": -84.6769, "method": 2})]
     unavailable = False
-    for endpoint, params in (("timingsByCity", city), ("timingsByAddress", {"address": address})):
+    for endpoint, params in lookups:
         url = f"https://api.aladhan.com/v1/{endpoint}/{stamp}?{urlencode(params)}"
         try:
             with urlopen(url, timeout=5) as response:

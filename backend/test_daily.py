@@ -48,6 +48,15 @@ class DailyTests(unittest.TestCase):
         self.assertEqual(response.json()["times"], ["05:30"] * 5)
         self.assertIn("timingsByAddress", fetch.call_args.args[0])
 
+    def test_history_groups_checkins_by_day(self):
+        base = "/api/daily/2026-12-13/prayers/"
+        for name in ("Fajr", "Asr"):
+            self.client.put(base + name + "?done=true")
+            self.addCleanup(self.client.put, base + name + "?done=false")
+        entry = {"category": "Prayer", "day": "2026-12-13"}
+        self.assertEqual(self.read()["history"].count(entry), 1)
+        self.assertNotIn(entry, self.client.get("/api/daily/2026-12-12").json()["history"])
+
     def test_prayer_toggle(self):
         url = self.day + "/prayers/Fajr"
         for _ in range(2):
@@ -75,6 +84,7 @@ class DailyTests(unittest.TestCase):
         self.client.put("/api/daily/settings/calories?target=2000")
         entry = self.client.post(url, json=food).json()["id"]
         data = self.read()
+        self.assertEqual(data["nutrition_streak"], 1)
         self.assertEqual(data["calorie_target"], 2000)
         self.assertEqual(data["food"][-1]["protein"], 30.5)
         self.assertEqual(self.client.delete(f"{url}/{entry}").status_code, 204)

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Check, Flame, Dumbbell, MapPin, MoonStar, Salad, Plus, Trash2 } from "lucide-react";
+import { Check, Flame, Dumbbell, MapPin, Salad, Plus, Trash2 } from "lucide-react";
+import { Mosque } from "./AreaIcons";
 import { label, weekday } from "./dates";
 
 const prayers = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
@@ -18,7 +19,7 @@ async function request(path, method = "GET", body) {
   if (response.status !== 204) return response.json();
 }
 
-export default function Daily({ today, fitness }) {
+export default function Daily({ today, fitness, onHistory }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -27,11 +28,14 @@ export default function Daily({ today, fitness }) {
     setError("");
     try {
       if (path) await request(path, method, body);
-      setData(await request(today));
+      const next = await request(today);
+      setData(next);
+      onHistory?.(next.history);
       return true;
     } catch (e) {
       setError(e.message);
       setData(null);
+      onHistory?.(null);
       return false;
     } finally {
       setBusy(false);
@@ -45,7 +49,7 @@ export default function Daily({ today, fitness }) {
     <div className={fitness ? "split-page" : "daily"} aria-label="Daily log">
       {!fitness && <Prayer {...props} />}
       <Workout {...props} />
-      {!fitness && <Nutrition {...props} />}
+      <Nutrition {...props} />
     </div>
   );
 }
@@ -69,11 +73,11 @@ function Ring({ value, max, description, children }) {
   );
 }
 
-function Streak({ count, workout = false }) {
+function Streak({ count, workout = false, title }) {
   const unit = workout ? "workout" : "day";
   return (
-    <span className="streak" title={workout ? "Consecutive workouts on your current split. Rest days are skipped." : "Consecutive days with all five prayers checked."}>
-      <Flame aria-hidden="true" />{count} {unit}{count === 1 ? "" : "s"}
+    <span className="streak" role="img" aria-label={count + " " + unit + (count === 1 ? "" : "s") + " in a row"} title={title}>
+      <Flame aria-hidden="true" />{count}
     </span>
   );
 }
@@ -87,13 +91,14 @@ async function lookup(place, today, signal) {
   if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail :
     "Check the city and country and confirm the planner backend is running.");
   return {
-    zone: data.timezone,
     times: data.times.map(time => {
       const [h, m] = time.split(":");
       return (Number(h) % 12 || 12) + ":" + m + (Number(h) >= 12 ? " PM" : " AM");
     }),
   };
 }
+
+const defaultCity = { city: "Acworth", state: "GA", country: "US" };
 
 function Prayer({ today, data, update, busy }) {
   const [place, setPlace] = useState(readLocation);
@@ -143,7 +148,7 @@ function Prayer({ today, data, update, busy }) {
   const count = data.prayers.length;
   return (
     <section>
-      <h2><MoonStar />Prayer<Streak count={data.prayer_streak} /><small>{label(today, false)}</small></h2>
+      <h2><Mosque />Prayer<small>{label(today, false)}</small><Streak count={data.prayer_streak} title="Consecutive days with all five prayers checked." /></h2>
       <div className="prayer-body">
         <Ring value={count} max={5} description={count + " of 5 prayers checked"}><b>{count}</b> / 5</Ring>
         <div>{prayers.map((name, i) => {
@@ -156,16 +161,15 @@ function Prayer({ today, data, update, busy }) {
         })}</div>
       </div>
       <button className="location" disabled={pending} onClick={() => setEditing(!editing)} aria-expanded={editing}>
-        <MapPin />{editing ? "Cancel" : place ? [place.city, place.state, place.country].filter(Boolean).join(", ") + " · AlAdhan" : "Set city for prayer times"}
+        <MapPin />{editing ? "Cancel" : place ? [place.city, place.state].filter(Boolean).join(", ") : "Set city for prayer times"}
       </button>
-      {schedule && <p className="zone">{schedule.zone.replaceAll("_", " ")}</p>}
       {pending && <p role="status">Checking times with AlAdhan…</p>}
       {message && <p role="alert">{message}</p>}
       {editing && <form onSubmit={locate}>
         <p>Send this city to AlAdhan for today's times in that city's time zone. Saved in this browser.</p>
         {["city", "state", "country"].map(field =>
           <label key={field}>{field === "state" ? "State / region (optional)" : field}
-            <input name={field} required={field !== "state"} pattern=".*\S.*" maxLength={80} defaultValue={place?.[field]} />
+            <input name={field} required={field !== "state"} pattern=".*\S.*" maxLength={80} defaultValue={(place ?? defaultCity)[field]} />
           </label>)}
         <button className="primary" disabled={pending}>Save location</button>
       </form>}
@@ -194,7 +198,7 @@ function Workout({ today, data, update, busy }) {
   }
   return (
     <section className="workout">
-      <h2><Dumbbell />Workout<Streak count={data.workout_streak} workout /><small>{days[weekday(today)]}</small></h2>
+      <h2><Dumbbell />Workout<small>{label(today, false)}</small><Streak count={data.workout_streak} workout title="Consecutive workouts on your current split. Rest days are skipped." /></h2>
       <div className="target">
         <span>{data.workout ? "Completed today" : "Today’s focus"}</span>
         <b>{data.workout || scheduled || (data.split ? "Rest day" : "No split yet")}</b>
@@ -249,7 +253,7 @@ function Nutrition({ today, data, update, busy }) {
 
   return (
     <section className="nutrition">
-      <h2><Salad />Nutrition<small>Today</small></h2>
+      <h2><Salad />Nutrition<small>{label(today, false)}</small><Streak count={data.nutrition_streak} title="Consecutive days with food logged." /></h2>
       <div className="nutrition-body">
         <Ring value={calories} max={target} description={shown + " " + unit}>
           <b>{shown}</b>{unit}

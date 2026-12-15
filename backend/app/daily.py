@@ -51,8 +51,16 @@ def daily(day: date):
             (day,),
         )
         training = db.execute("SELECT day FROM workout_log WHERE day <= %s", (day,))
+        history = db.execute(
+            """SELECT DISTINCT day, 'Prayer' AS category FROM prayer_checks WHERE day <= %s
+               UNION ALL SELECT day, 'Workouts' FROM workout_log WHERE day <= %s
+               UNION ALL SELECT DISTINCT day, 'Nutrition' FROM food_log WHERE day <= %s""",
+            (day, day, day),
+        ).fetchall()
         return {
             **settings,
+            "history": history,
+            "nutrition_streak": streak(day, {row["day"] for row in history if row["category"] == "Nutrition"}),
             "prayer_streak": streak(day, {row["day"] for row in full_days}),
             "workout_streak": streak(day, {row["day"] for row in training}, settings["split"]),
             "prayers": [row["prayer"] for row in prayers],

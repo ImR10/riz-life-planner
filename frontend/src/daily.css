@@ -81,8 +81,7 @@
   font-weight: 600;
   letter-spacing: 0;
 }
-.daily h2 .streak svg, .split-page h2 .streak svg { width: 15px; height: 15px; color: #d97120; }
-.daily .zone { text-align: center; font-size: 12px; margin-top: 4px; }
+h2 .streak svg.lucide { width: 15px; height: 15px; color: #d97120; }
 .daily h2 { flex-wrap: wrap; height: auto; min-height: 52px; gap: 7px; }
 .prayer-line {
   display: flex;
@@ -135,4 +134,10 @@
   .prayer-body { gap: 10px; }
   .prayer-line { min-height: 42px; }
   .food-actions button { padding: 0 5px; }
+}
+
+.split-page { display: grid; gap: 14px; align-items: start; }
+@media (min-width: 850px) {
+  .split-page { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .split-page .nutrition { grid-column: auto; }
 }

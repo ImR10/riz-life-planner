@@ -201,7 +201,7 @@ if (!(Test-Path .venv\Scripts\python.exe)) { py -3 -m venv .venv }
 
 The migration command applies pending numbered SQL files in order in a
 transaction. Add a new migration for schema changes. Seed uses stable keys
-for Rivet, dormOS, CS Prep, Fitness and Prayer. Conflicts are skipped,
+for Rivet, dormOS, CS Prep, Activity and Prayer. Conflicts are skipped,
 including existing names, renamed starters and archived starters.
 
 ### Frontend

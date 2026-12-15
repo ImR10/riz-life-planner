@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { CalendarRange, ChartNoAxesColumn, ChevronRight, Grid3X3, Layers, Plus, CalendarDays } from "lucide-react";
+import { CalendarRange, Flame, ChevronRight, Grid3X3, Layers, Plus, CalendarDays } from "lucide-react";
 import { label, sunday, shift, weekLabel } from "./dates";
 import { areas } from "./areas";
 
@@ -16,25 +16,12 @@ export function PeriodPreview({ today }) {
   );
 }
 
-// Illustrative days of activity per week, Sunday (1) through Saturday (7).
-// The final sample week ends Dec 19, 2026.
-const sampleWeeks = {
-  Projects: ["124", "2356", "15", "234", "13456", "15", "23", "125", "145", "1245", "235", "16",
-    "235", "1246", "24", "1235", "15", "234", "12356", "346", "245", "13", "1245", "135"],
-  CS: ["24", "125", "234", "36", "26", "14", "123", "23456", "245", "26", "124", "1345",
-    "12", "145", "235", "146", "1245", "13", "2345", "134", "1245", "235", "1346", "12456"],
-  Fitness: ["136", "25", "135", "26", "146", "25", "136", "145", "36", "14", "235", "1357",
-    "36", "135", "246", "15", "25", "136", "146", "35", "1357", "246", "1356", "1246"],
-  Prayer: ["12357", "124567", "23457", "1245", "13567", "12457", "134567", "14567", "12367", "123457", "12356", "13457",
-    "13456", "124567", "234567", "123457", "13467", "23456", "1234567", "14567", "12357", "123467", "1234567", "123567"],
-};
-
 const metrics = {
   rivet: ["milestones", "1100"],
   dorm: ["milestones", "11100"],
-  cs: ["practice days", sampleWeeks.CS.at(-1)],
-  fitness: ["workouts", sampleWeeks.Fitness.at(-1)],
-  prayer: ["check-ins", sampleWeeks.Prayer.at(-1)],
+  cs: ["practice days", "12456"],
+  fitness: ["workouts", "1246"],
+  prayer: ["check-ins", "123567"],
 };
 
 function SampleMetric({ area }) {
@@ -130,62 +117,62 @@ export function AreaOverview({ active, visible, weekly, today, week }) {
   );
 }
 
-const categories = ["All", ...Object.keys(sampleWeeks)];
-const weeks = sampleWeeks.Fitness.map((days, index) => ({
-  start: shift("2026-07-05", index * 7), workouts: days.length,
-}));
+const categories = ["All", "Workouts", "Prayer", "Nutrition"];
 const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const month = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
 
-export function ActivityPreview() {
+export function ActivityGrid({ today, history }) {
   const [filter, setFilter] = useState("All");
-  const sources = filter === "All" ? Object.values(sampleWeeks) : [sampleWeeks[filter]];
-  const counts = weeks.map((_, w) => days.map((_, d) =>
-    sources.filter(series => series[w].includes(d + 1)).length));
-  const logged = counts.flat().filter(Boolean).length;
+  const weeks = Array.from({ length: 24 }, (_, i) => shift(sunday(today), (i - 23) * 7));
+  const counts = new Map();
+  for (const { day, category } of history ?? []) {
+    if (filter === "All" || category === filter) counts.set(day, (counts.get(day) ?? 0) + 1);
+  }
+  let streak = 0;
+  let cursor = counts.has(today) ? today : shift(today, -1);
+  while (counts.has(cursor)) {
+    streak++;
+    cursor = shift(cursor, -1);
+  }
+  const description = streak + " consecutive days with " + (filter === "All" ? "any activity" : filter) + " logged";
   return (
-    <div className="history">
-      <section>
-        <h2><Grid3X3 />Activity<span className="sample-tag">Sample data</span></h2>
-        <div className="filters" role="group" aria-label="Filter sample activity">
+    <section className="history">
+      <h2><Grid3X3 />Activity
+        {history && <span className="streak" role="img" title={description} aria-label={description}>
+          <Flame aria-hidden="true" />{streak}
+        </span>}
+      </h2>
+      {!history ? <p role="status">Waiting for daily logs...</p> : <>
+        <div className="filters" role="group" aria-label="Filter activity">
           {categories.map(name => (
             <button key={name} aria-pressed={filter === name} onClick={() => setFilter(name)}>{name}</button>
           ))}
         </div>
-        <div className="heatmap" role="img" aria-label={filter + " sample activity, " + logged + " days logged from July 5 to December 19, 2026"}>
+        <div className="heatmap" role="img" aria-label={filter + " activity over the last 24 weeks. " + description}>
           <div className="week-column" aria-hidden="true"><span />
             {days.map((name, i) => <span key={name}>{i % 2 ? "" : name}</span>)}
           </div>
-          {weeks.map(({ start }, w) => (
+          {weeks.map(start => (
             <div className="week-column" key={start} aria-hidden="true">
               <span>{Number(start.slice(-2)) <= 7 && month.format(new Date(start))}</span>
-              {counts[w].map((value, d) =>
-                <i key={d} data-level={value}
-                  title={label(shift(start, d)) + " · " + (value ? value + " logged" : "No activity logged")} />)}
+              {days.map((_, i) => {
+                const day = shift(start, i);
+                const count = counts.get(day) ?? 0;
+                const status = count ? (filter === "All" ? count === 1 ? "1 category logged" : count + " categories logged" : filter + " logged") : "No activity logged";
+                return day > today ? <span key={day} /> :
+                  <i key={day} data-level={filter === "All" ? count : count * 3}
+                    title={label(day) + " - " + status} />;
+              })}
             </div>
           ))}
         </div>
         <div className="activity-key">
-          <span aria-live="polite">{logged} days logged · Jul 5 – Dec 19, 2026</span>
           <span><i />No activity logged</span>
-          {filter === "All" && <span>Categories per day
-            {[1, 2, 3, 4].map(n => <i key={n} data-level={n} />)}1–4
-          </span>}
+          {filter === "All" ? <span>Categories per day
+            {[1, 2, 3].map(n => <i key={n} data-level={n} />)}1-3
+          </span> : <span><i data-level="3" />Logged</span>}
         </div>
-      </section>
-      <details className="workouts">
-        <summary><ChartNoAxesColumn /> Weekly workouts · Sample</summary>
-        <p className="trend-caption">Sessions per week · Oct 25 – Dec 19, 2026</p>
-        <div className="trend" aria-label="Weekly workout counts">
-          {weeks.slice(-8).map(({ start, workouts }) => (
-            <div key={start}>
-              <b>{workouts}</b>
-              <i style={{ height: workouts * 21 }} />
-              <time dateTime={start} title={label(start)}>{Number(start.slice(5, 7))}/{Number(start.slice(-2))}</time>
-            </div>
-          ))}
-        </div>
-      </details>
-    </div>
+      </>}
+    </section>
   );
 }
