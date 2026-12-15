@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 
 import Landscape from "./Landscape";
+import RegularLandscape from "./RegularLandscape";
 import TaskForm from "./TaskForm";
 import Daily from "./Daily";
 import Summary from "./Summary";
@@ -26,7 +27,7 @@ async function api(method, id, body) {
   return data;
 }
 
-export default function Home({ active, area }) {
+export default function Home({ active, area, winter }) {
   const [history, setHistory] = useState(null);
   const [today, setToday] = useState(() => localDate(new Date()));
   const [selected, select] = useState(null);
@@ -142,7 +143,7 @@ export default function Home({ active, area }) {
   return (
     <>
       <div className={area ? "hero task-hero" : "hero task-hero home-banner"} style={{ "--accent": area?.color }}>
-        <Landscape />
+        {winter ? <Landscape /> : <RegularLandscape />}
         <div>
           {area && <span className="today-label"><Icon />{label(today)}</span>}
           <h1>{area?.name || heading(today)}</h1>
@@ -151,7 +152,7 @@ export default function Home({ active, area }) {
             {done} of {weekly.length} {weekly.length === 1 ? "task" : "tasks"} done {current ? "this week" : "for the selected week"}
           </div>}
         </div>
-        {!area && <PeriodPreview today={today} />}
+        {!area && <PeriodPreview today={today} winter={winter} />}
       </div>
       {area?.starter_key === "fitness" && <Daily key={today + "-fitness"} today={today} fitness />}
       {!area && <Summary today={today} />}
@@ -172,9 +173,11 @@ export default function Home({ active, area }) {
           save={change} remove={() => change(draft, true)} cancel={() => edit(null)} error={error} busy={busy} />}
         {area ? <div className="pair task-pair">{agenda}{otherDays}</div> : (
           <div className="overview">
-            <Snowflake className="dashboard-flake flake-start" aria-hidden="true" />
-            <Snowflake className="dashboard-flake flake-end" aria-hidden="true" />
-            <Snowflake className="dashboard-flake flake-bottom" aria-hidden="true" />
+            {winter && <>
+              <Snowflake className="dashboard-flake flake-start" aria-hidden="true" />
+              <Snowflake className="dashboard-flake flake-end" aria-hidden="true" />
+              <Snowflake className="dashboard-flake flake-bottom" aria-hidden="true" />
+            </>}
             <div className="planner-column">
               <div className="agenda">{agenda}</div>
               <WeekStrip {...{ today, week, visible, byId, edit, add, busy }} />

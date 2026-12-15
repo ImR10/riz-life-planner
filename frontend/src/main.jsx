@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { House, Moon, Sun, Layers, Settings2 } from "lucide-react";
+import { Contrast, House, Snowflake, Sun, Layers, Settings2 } from "lucide-react";
 import { areas } from "./areas";
 import { SSRL } from "./AreaIcons";
 import profile from "./assets/profile.png";
@@ -41,6 +41,7 @@ function App() {
   const [dark, setDark] = useState(
     () => localStorage.getItem("theme") === "dark",
   );
+  const [winter, setWinter] = useState(() => localStorage.getItem("appearance") === "winter");
   useEffect(() => {
     function navigate() {
       setPage(currentPage());
@@ -53,6 +54,11 @@ function App() {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     localStorage.setItem("theme", document.documentElement.dataset.theme);
   }, [dark]);
+  useEffect(() => {
+    const appearance = winter ? "winter" : "regular";
+    document.documentElement.dataset.appearance = appearance;
+    localStorage.setItem("appearance", appearance);
+  }, [winter]);
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
   function load() {
@@ -90,10 +96,20 @@ function App() {
             <Settings2 /><span>{route === "manage" ? "Back to Home" : "Manage areas"}</span>
           </a>
           <button
-            aria-label={"Use " + (dark ? "light" : "dark") + " theme"}
+            aria-label="Dark mode"
+            aria-pressed={dark}
+            title={dark ? "Switch to light mode" : "Switch to dark mode"}
             onClick={() => setDark(!dark)}
           >
-            {dark ? <Sun /> : <Moon />}
+            <Contrast aria-hidden="true" />
+          </button>
+          <button
+            aria-label="Winter theme"
+            aria-pressed={winter}
+            title={winter ? "Switch to Regular" : "Switch to Winter"}
+            onClick={() => setWinter(!winter)}
+          >
+            {winter ? <Snowflake aria-hidden="true" /> : <Sun aria-hidden="true" />}
           </button>
           <nav aria-label="Planner areas">
             {Object.entries(pages).map(([id, { name, icon: TabIcon, color }]) => (
@@ -114,7 +130,7 @@ function App() {
         {error ? <section role="alert">{error} <button onClick={load}>Retry</button></section>
         : !rows ? <section role="status">Loading areas…</section>
         : route === "manage" ? <Manager areas={all} onSave={saved} />
-        : <Home active={active} area={page === "home" ? null : pages[page]} />}
+        : <Home active={active} area={page === "home" ? null : pages[page]} winter={winter} />}
       </main>
     </>
   );

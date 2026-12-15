@@ -2,6 +2,28 @@
   font:
     14px "Inter Variable",
     sans-serif;
+  --bg: #f5f7f8;
+  --panel: white;
+  --ink: #172630;
+  --muted: #586978;
+  --line: #e4e9ec;
+  --green: #087961;
+  --mist: #e2f5ef;
+  --accent: var(--green);
+  background: var(--bg);
+  color: var(--ink);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #10181e;
+  --panel: #19242c;
+  --ink: #edf5f8;
+  --muted: #acbdc7;
+  --line: #30404b;
+  --green: #65dcbc;
+  --mist: #183836;
+}
+[data-appearance="winter"] {
   --bg: #eaf5ff;
   --panel: white;
   --ink: #142f40;
@@ -15,12 +37,8 @@
   --snow: #f6fcff;
   --distant: #508699;
   --woods: #145452;
-  --accent: var(--green);
-  background: var(--bg);
-  color: var(--ink);
 }
-[data-theme="dark"] {
-  color-scheme: dark;
+[data-appearance="winter"][data-theme="dark"] {
   --bg: #0a1626;
   --panel: #122437;
   --ink: #eaf5ff;
@@ -49,6 +67,10 @@ svg.lucide {
   flex: none;
 }
 header {
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+[data-appearance="winter"] header {
   --glint: #ffffffa8;
   --glass: #ffffff40;
   background:
@@ -58,7 +80,7 @@ header {
     linear-gradient(115deg, var(--bg), var(--mist), var(--bg));
   border-bottom: 1px solid var(--line);
 }
-[data-theme="dark"] header {
+[data-theme="dark"][data-appearance="winter"] header {
   --glint: #e2f7ff38;
   --glass: #ccefff0d;
   background:
@@ -98,7 +120,7 @@ nav {
   scrollbar-width: thin;
 }
 nav a {
-  --tab: color-mix(in srgb, var(--accent) 53%, var(--ink));
+  --tab: color-mix(in srgb, var(--accent) 75%, var(--ink));
   flex: none;
   max-width: 65vw;
   min-width: 106px;
@@ -108,6 +130,17 @@ nav a {
   font-weight: 550;
   border-radius: 9px 9px 0 0;
   color: var(--ink);
+  border-top: 3px solid color-mix(in srgb, var(--tab) 55%, var(--panel));
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+}
+nav svg { color: var(--tab); }
+nav a:hover { background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+nav a[aria-current] {
+  border-color: var(--tab);
+  background: color-mix(in srgb, var(--accent) 19%, var(--panel));
+  font-weight: 700;
+}
+[data-appearance="winter"] nav a {
   border: 1px solid var(--glint);
   border-bottom: 0;
   background:
@@ -116,9 +149,8 @@ nav a {
   backdrop-filter: blur(16px) saturate(125%);
   box-shadow: inset 0 1px var(--glass);
 }
-nav svg { color: var(--tab); }
-nav a:hover { background-color: var(--glass); }
-nav a[aria-current] {
+[data-appearance="winter"] nav a:hover { background-color: var(--glass); }
+[data-appearance="winter"] nav a[aria-current] {
   background-color: color-mix(in srgb, var(--panel) 65%, transparent);
   box-shadow: inset 0 3px var(--tab), inset 0 -10px 20px var(--glass);
   font-weight: 700;
@@ -183,13 +215,24 @@ section {
   position: relative;
 }
 .hero > div { isolation: isolate; }
-.hero > div::before {
+[data-appearance="winter"] .hero > div::before {
   content: "";
   position: absolute;
   inset: -60px -90px -60px -30px;
   z-index: -1;
   background: linear-gradient(90deg, var(--mist), color-mix(in srgb, var(--mist) 90%, transparent) calc(100% - 100px), transparent);
   pointer-events: none;
+}
+.regular-landscape {
+  position: absolute;
+  height: 100%;
+  width: min(75%, 810px);
+  right: 0;
+  top: 0;
+  mask-image: linear-gradient(90deg, transparent, #000 57%);
+}
+[data-theme="dark"] .regular-landscape {
+  filter: brightness(0.56) saturate(0.85);
 }
 .landscape {
   position: absolute;
@@ -208,7 +251,7 @@ section {
   color: var(--green);
   border-radius: 50%;
 }
-.bar > button:hover { border-color: var(--green); }
+.bar > button:is(:hover, [aria-pressed=true]) { border-color: var(--green); }
 .today-label {
   width: fit-content;
   color: var(--green);
@@ -293,6 +336,7 @@ b {
   main, .pair { gap: 12px; }
   main { padding-top: 12px; }
   .hero { padding: 16px; font-size: 12px; }
+  .regular-landscape { width: 46%; mask-image: linear-gradient(90deg, transparent, #000 95%); }
   .landscape { left: 88%; mask-image: linear-gradient(90deg, transparent 36%, #000 49%); }
   section { padding: 0 14px 6px; }
   h2 { font-size: 16px; gap: 7px; }

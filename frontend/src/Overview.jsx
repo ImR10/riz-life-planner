@@ -3,14 +3,14 @@ import { Snowflake, Flame, ChevronRight, Grid3X3, Layers, Plus, CalendarDays } f
 import { label, sunday, shift, weekLabel } from "./dates";
 import { areas } from "./areas";
 
-export function PeriodPreview({ today }) {
+export function PeriodPreview({ today, winter }) {
   const start = "2026-12-13";
   const end = "2027-01-14";
   const remaining = (Date.parse(end) - Date.parse(today)) / 86400000 + 1;
   return (
     <aside className="period" aria-label="Sample period">
       <div>
-        <Snowflake aria-hidden="true" /><b>Winter Break</b>
+        {winter ? <Snowflake aria-hidden="true" /> : <CalendarDays aria-hidden="true" />}<b>Winter Break</b>
         <span className="period-remaining">{today < start ? "Upcoming" : remaining <= 0 ? "Ended" :
           remaining === 1 ? "Last day" : remaining + " days left"}</span>
       </div>
