@@ -1,0 +1,143 @@
+﻿.daily {
+  display: grid;
+  grid-template-columns: 1.05fr .9fr 1.1fr;
+  gap: 14px;
+  align-items: start;
+}
+:is(.daily, .split-page) section {
+  padding: 0 19px 18px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.daily section { min-height: 305px; }
+:is(.daily,.split-page) h2 { height: 52px; font-size: 17px; }
+:is(.daily,.split-page) button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 550;
+}
+:is(.daily,.split-page) form {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 12px;
+  display: grid;
+  gap: 10px;
+}
+:is(.daily,.split-page) form label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  text-transform: capitalize;
+  min-width: 0;
+}
+:is(.daily,.split-page) form input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+:is(.daily,.split-page) p { font-size: 13px; color: var(--muted); margin: 0; line-height: 1.5; }
+.prayer-body {
+  display: grid;
+  grid-template-columns: minmax(85px, 1fr) minmax(158px, 1.3fr);
+  align-items: center;
+  gap: 6%;
+  padding: 10px 0;
+}
+.prayer-ring { position: relative; max-width: 150px; }
+.prayer-ring svg { display: block; transform: rotate(-90deg); }
+.prayer-ring circle { fill: none; stroke: var(--line); stroke-width: 12; }
+.prayer-ring circle + circle { stroke: #e44467; stroke-linecap: round; }
+@media (prefers-reduced-motion: no-preference) {
+  .prayer-ring circle { transition: stroke-dashoffset .45s ease; }
+}
+.prayer-ring div {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+.prayer-ring b { font-size: 30px; color: var(--ink); letter-spacing: -1px; }
+.streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 20px;
+  padding: 4px 7px;
+  background: color-mix(in srgb, #ed8c36 13%, var(--panel));
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+h2 .streak svg.lucide { width: 15px; height: 15px; color: #d97120; }
+.daily h2 { flex-wrap: wrap; height: auto; min-height: 52px; gap: 7px; }
+.prayer-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  cursor: pointer;
+  font-weight: 550;
+}
+.prayer-line input { margin: 0; width: 17px; height: 17px; accent-color: var(--green); }
+.prayer-line span { margin-left: auto; font-size: 12px; color: var(--muted); }
+.location { width: 100%; color: var(--green); height: auto; min-height: 44px; }
+.target { padding: 19px 0 12px; }
+.target > span, .split-strip, .macros { color: var(--muted); font-size: 13px; }
+.target > b { display: block; font-size: 22px; margin: 5px 0 14px; }
+.split-strip { display: flex; gap: 6px; text-align: center; }
+.split-strip span { flex: 1; padding: 7px 3px; border-radius: 6px; }
+.split-strip [aria-current] { color: var(--green); background: var(--mist); font-weight: 700; }
+.split-strip i { display: block; height: 5px; border-radius: 5px; background: var(--line); margin-top: 7px; }
+.split-strip .training { background: var(--green); }
+.workout > button { width: 100%; margin-top: 6px; }
+.split-page .target, .split-page .workout > button { max-width: 380px; }
+.split-page .workout > button { display: flex; }
+.split-page form { grid-template-columns: repeat(auto-fit,minmax(170px,1fr)); align-items: end; }
+.split-page form > :is(label:first-child,p) { grid-column: 1 / -1; }
+.nutrition-body { display: grid; grid-template-columns: minmax(0,1fr) minmax(124px,1fr); align-items: center; gap: 6%; min-height: 190px; }
+.nutrition .prayer-ring { container-type: inline-size; justify-self: center; width: 100%; }
+.nutrition .prayer-ring circle + circle { stroke: var(--green); }
+.nutrition .prayer-ring div { flex-direction: column; font-size: 12px; }
+.nutrition .prayer-ring b { font-size: 19cqw; max-width: 75%; text-align: center; }
+.nutrition .target-summary { margin: -12px 0 8px; text-align: center; font-size: 12px; }
+.macro-inputs { display: grid; gap: 10px; grid-template-columns: repeat(3,minmax(0,1fr)); }
+.macros { display: grid; gap: 16px; text-transform: capitalize; }
+.macros div { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; flex-wrap: wrap; border-left: 3px solid #6a90da; padding-left: 9px; }
+.macros div:nth-child(2) { border-color: #d39745; }
+.macros div:last-child { border-color: #9f81da; }
+.macros b { display: block; font-size: 16px; color: var(--ink); margin-top: 4px; text-transform: none; }
+.food-actions, .food-entry { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.food-actions button { flex: 1; }
+.nutrition details { margin-top: 14px; }
+.nutrition summary { cursor: pointer; color: var(--green); }
+.food-entry { padding-top: 8px; }
+@media (max-width: 1100px) {
+  .daily { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .nutrition { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .daily { grid-template-columns: minmax(0,1fr); }
+  .daily section { min-height: 0; padding-inline: 14px; }
+  .prayer-body { gap: 10px; }
+  .prayer-line { min-height: 42px; }
+  .food-actions button { padding: 0 5px; }
+}
+
+.split-page { display: grid; gap: 14px; align-items: start; }
+@media (min-width: 850px) {
+  .split-page { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .split-page .nutrition { grid-column: auto; }
+}

@@ -4,7 +4,9 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from app import db, main
-from test_areas import setUpModule  # Same guarded test database and migrations.
+from test_support import setup_test_database
+
+setUpModule = setup_test_database
 
 
 class TaskTests(unittest.TestCase):
@@ -17,7 +19,7 @@ class TaskTests(unittest.TestCase):
         self.assertEqual(area.status_code, 201)
         self.area_id = area.json()["id"]
         self.task = dict(title="Plan sprint", area_id=self.area_id,
-                         week_start="2026-12-07", due_date="2026-12-25", notes="Draft")
+                         week_start="2026-12-06", due_date="2026-12-25", notes="Draft")
 
     def create(self):
         response = self.client.post("/api/tasks", json=self.task)
@@ -35,8 +37,8 @@ class TaskTests(unittest.TestCase):
     def test_move_complete_reopen_and_delete(self):
         task_id = self.create()
         path = f"/api/tasks/{task_id}"
-        change = dict(self.task, title="Finish sprint", week_start="2026-12-14",
-                      planned_day="2026-12-20", completed=True)
+        change = dict(self.task, title="Finish sprint", week_start="2026-12-13",
+                      planned_day="2026-12-19", completed=True)
         self.assertEqual(self.client.put(path, json=change).status_code, 200)
         self.assertEqual(self.fetch(task_id), dict(change, id=task_id))
         with db.connect() as conn:
@@ -51,10 +53,30 @@ class TaskTests(unittest.TestCase):
 
     def test_validation(self):
         for change in (dict(title="  "), dict(area_id=None), dict(area_id=2147483647),
-                       dict(week_start="2026-12-08"), dict(planned_day="2026-12-14")):
+                       dict(week_start="2026-12-07"), dict(planned_day="2026-12-13")):
             with self.subTest(change=change):
                 response = self.client.post("/api/tasks", json=self.task | change)
                 self.assertEqual(response.status_code, 422)
+
+    def test_sunday_migration_preserves_dates_and_backlog(self):
+        with db.connect() as conn:
+            conn.execute("CREATE TEMP TABLE init_temp_schema (id int)")
+            conn.execute("SET LOCAL search_path = pg_temp")
+            for name in ("001_areas.sql", "002_tasks.sql"):
+                conn.execute((db.ROOT / "migrations" / name).read_text())
+            conn.execute("INSERT INTO areas (name, color) VALUES ('Test', '#123456')")
+            for day in (None, "2026-12-19", "2026-12-20"):
+                conn.execute(
+                    """INSERT INTO tasks (area_id, title, week_start, planned_day)
+                       VALUES (1, 'Task', '2026-12-14', %s)""", (day,)
+                )
+            conn.execute((db.ROOT / "migrations/003_sunday_weeks.sql").read_text())
+            rows = conn.execute("SELECT * FROM tasks ORDER BY id").fetchall()
+            self.assertEqual(
+                [(r["week_start"].day, r["planned_day"] and r["planned_day"].day)
+                 for r in rows], [(13, None), (13, 19), (20, 20)]
+            )
+            conn.rollback()
 
     def test_archived_area_hides_and_protects_tasks(self):
         task_id = self.create()

@@ -20,8 +20,8 @@ class Task(BaseModel):
 
     @model_validator(mode="after")
     def check_week(self):
-        if self.week_start.weekday() != 0:
-            raise ValueError("Week must start on Monday.")
+        if self.week_start.weekday() != 6:
+            raise ValueError("Week must start on Sunday.")
         if self.planned_day and not 0 <= (self.planned_day - self.week_start).days < 7:
             raise ValueError("Planned day must fall in the selected week.")
         return self

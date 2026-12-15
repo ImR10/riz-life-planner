@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-244 -244 488 488">
+  <defs>
+    <linearGradient id="blue" x1="0" y1="0" x2=".65" y2="1">
+      <stop stop-color="#00d9fd"/>
+      <stop offset=".45" stop-color="#168de3"/>
+      <stop offset="1" stop-color="#3807ad"/>
+    </linearGradient>
+    <g id="arm" fill="url(#blue)">
+      <path fill-rule="evenodd" d="M10-190C23-205 0-225 25-235A22 22 0 0 1 53-205Q40-185 65-173Q105-163 89-121Q80-101 105-94A49 49 0 1 1 69-89Q82-117 55-120Q38-123 31-145Q26-166-2-151A22 22 0 1 1-8-189Q4-185 10-190ZM24-193a17 17 0 1 0 0 34a17 17 0 1 0 0-34"/>
+    </g>
+  </defs>
+  <use href="#arm"/>
+  <use href="#arm" transform="rotate(90)"/>
+  <use href="#arm" transform="rotate(180)"/>
+  <use href="#arm" transform="rotate(270)"/>
+</svg>

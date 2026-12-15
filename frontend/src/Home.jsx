@@ -1,83 +1,16 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
-  CalendarDays, Clock3, Flag, LayoutGrid, Inbox, ChevronLeft, ChevronRight,
-  Plus, Pencil, Trash2,
+  CalendarDays, Clock3, Flag, Inbox, ChevronLeft, ChevronRight,
+  Plus, Pencil, Snowflake, Trash2,
 } from "lucide-react";
 
-function Landscape() {
-  return (
-    <svg
-      className="landscape"
-      viewBox="0 0 800 160"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id="sky" x2="0" y2="1">
-          <stop stopColor="#bce6df" />
-          <stop offset=".75" stopColor="#fff2cb" />
-        </linearGradient>
-        <path
-          id="pine"
-          d="M0 0 -4 12 -2 11 -7 20 -4 19 -10 30 10 30 4 19 7 20 2 11 4 12Z"
-        />
-      </defs>
-      <rect width="800" height="160" fill="url(#sky)" />
-      <circle cx="531" cy="70" r="38" fill="#fff9d9" />
-      <path
-        fill="#9acdc1"
-        d="M0 110 240 79 316 92 420 51 475 84 530 99 610 68 636 72 712 28 800 67V160H0Z"
-      />
-      <path
-        fill="#66afa2"
-        d="M0 130 291 53 359 85 385 83 525 129 611 90 651 86 800 32V160H0Z"
-      />
-      <path
-        fill="#358b80"
-        d="M0 145 306 92 400 111 489 136 612 116 702 79 800 65V160H0Z"
-      />
-      <path
-        fill="#19695f"
-        d="M0 160 290 115Q400 110 545 160Z M470 160Q650 144 800 80V160Z"
-      />
-      <g fill="#104e49">
-        {Array.from({ length: 110 }, (_, i) => {
-          const x = 550 + i * 2.4;
-          const height = (0.3 + Math.sin(i * 42) ** 4) * ((x - 550) / 115);
-          return (
-            <use
-              key={i}
-              href="#pine"
-              transform={`translate(${x} ${171 - (x - 550) ** 2 / 1200 - height * 29}) scale(${height})`}
-            />
-          );
-        })}
-      </g>
-      <path
-        d="M406 29q6 -1 9 4 3 -6 10 -7 M437 43q4 -1 6 2 3 -4 7 -4 M459 22q5 0 7 3 2 -4 6 -4"
-        stroke="#33615b"
-        strokeWidth="2"
-        fill="none"
-      />
-    </svg>
-  );
-}
-
-// Use local calendar dates throughout, including across daylight saving changes.
-function localDate(date) {
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0")].join("-");
-}
-const parse = day => new Date(day + "T12:00:00");
-function shift(day, n) {
-  const date = parse(day);
-  date.setDate(date.getDate() + n);
-  return localDate(date);
-}
-const monday = day => shift(day, -((parse(day).getDay() + 6) % 7));
-const label = day => parse(day).toLocaleDateString("en-US", {
-  weekday: "short", month: "short", day: "numeric", year: "numeric",
-});
+import Landscape from "./Landscape";
+import RegularLandscape from "./RegularLandscape";
+import TaskForm from "./TaskForm";
+import Daily from "./Daily";
+import Summary from "./Summary";
+import { AreaOverview, PeriodPreview, ActivityGrid, WeekStrip } from "./Overview";
+import { heading, label, localDate, sunday, shift, weekLabel } from "./dates";
 
 async function api(method, id, body) {
   const response = await fetch("/api/tasks" + (id ? "/" + id : ""), {
@@ -94,83 +27,12 @@ async function api(method, id, body) {
   return data;
 }
 
-function TaskForm({ task, active, fixed, save, cancel, busy, error }) {
-  const dialog = useRef(null);
-  const [draft, setDraft] = useState(task);
-  const [validation, setValidation] = useState("");
-  useEffect(() => { dialog.current.showModal(); }, []);
-  function update(changes) {
-    setDraft(old => ({ ...old, ...changes }));
-    setValidation("");
-  }
-  function submit(event) {
-    event.preventDefault();
-    if (!draft.title.trim()) return setValidation("Enter a task title.");
-    if (!draft.area_id) return setValidation("Choose an area.");
-    save({ ...draft, title: draft.title.trim() });
-  }
-  return (
-    <dialog ref={dialog} aria-labelledby="task-heading" onCancel={e => {
-      e.preventDefault();
-      if (!busy) cancel();
-    }}>
-      <form className="task-form" onSubmit={submit}>
-        <h2 id="task-heading">{task.id ? "Edit task" : "New task"}</h2>
-        <label>Title
-          <input autoFocus required maxLength={200} value={draft.title}
-            onChange={e => update({ title: e.target.value })} />
-        </label>
-        <label>Area
-          <select required disabled={fixed} value={draft.area_id}
-            onChange={e => update({ area_id: Number(e.target.value) })}>
-            <option value="">Choose an area</option>
-            {active.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
-        </label>
-        <label>Week starting Monday
-          <input type="date" required value={draft.week_start}
-            onChange={e => {
-              const day = e.target.value;
-              if (!day) return update({ week_start: "", planned_day: null });
-              const start = monday(day);
-              const offset = draft.planned_day && (parse(draft.planned_day).getDay() + 6) % 7;
-              update({ week_start: start, planned_day: offset == null ? null : shift(start, offset) });
-            }} />
-        </label>
-        <span>Pick any date to select its week.</span>
-        <label>Planned day
-          <select value={draft.planned_day || ""}
-            onChange={e => update({ planned_day: e.target.value || null })}>
-            <option value="">Weekly backlog</option>
-            {draft.week_start && Array.from({ length: 7 }, (_, i) => {
-              const day = shift(draft.week_start, i);
-              return <option key={day} value={day}>{label(day)}</option>;
-            })}
-          </select>
-        </label>
-        <label>Due date (optional)
-          <input type="date" value={draft.due_date || ""}
-            onChange={e => update({ due_date: e.target.value || null })} />
-        </label>
-        <label>Notes (optional)
-          <textarea rows={3} maxLength={5000} value={draft.notes}
-            onChange={e => update({ notes: e.target.value })} />
-        </label>
-        {(validation || error) && <p role="alert">{validation || error}</p>}
-        <div className="task-actions">
-          <button type="button" onClick={cancel} disabled={busy}>Cancel</button>
-          <button className="primary" disabled={busy}>{busy ? "Saving…" : "Save task"}</button>
-        </div>
-      </form>
-    </dialog>
-  );
-}
-
-export default function Home({ active, area }) {
+export default function Home({ active, area, winter }) {
+  const [history, setHistory] = useState(null);
   const [today, setToday] = useState(() => localDate(new Date()));
   const [selected, select] = useState(null);
-  const week = selected || monday(today);
-  const current = week === monday(today);
+  const week = selected || sunday(today);
+  const current = week === sunday(today);
   const [tasks, setTasks] = useState(null);
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -197,6 +59,10 @@ export default function Home({ active, area }) {
     setError("");
     setDraft(task);
   }
+  function add(planned_day = null) {
+    edit({ title: "", area_id: area?.id || "", week_start: week, planned_day,
+      notes: "", due_date: null, completed: false });
+  }
   async function change(task, remove = false) {
     const { id, ...body } = task;
     if (remove && !window.confirm('Permanently delete “' + task.title + '”?')) return;
@@ -207,7 +73,7 @@ export default function Home({ active, area }) {
       setTasks(old => remove ? old.filter(t => t.id !== id) :
         id ? old.map(t => t.id === id ? saved : t) : [...old, saved]);
       if (draft) {
-        select(saved.week_start === monday(today) ? null : saved.week_start);
+        if (saved) select(saved.week_start === sunday(today) ? null : saved.week_start);
         setDraft(null);
       }
     } catch (e) {
@@ -217,7 +83,13 @@ export default function Home({ active, area }) {
     }
   }
 
-  function row(t) {
+  function shortDate(day) {
+    if (day === today) return "today";
+    if (day === shift(today, 1)) return "tomorrow";
+    return label(day, day.slice(0, 4) !== today.slice(0, 4));
+  }
+
+  function row(t, deadline) {
     const owner = byId.get(t.area_id);
     return (
       <div key={t.id} className="task-row" style={{ "--accent": owner.color }}>
@@ -225,83 +97,99 @@ export default function Home({ active, area }) {
           aria-label={(t.completed ? "Reopen " : "Complete ") + t.title}
           onChange={() => change({ ...t, completed: !t.completed })} />
         <div>
-          <b>{t.title}</b>
+          {deadline && <time dateTime={t.due_date} title={label(t.due_date)}>Due {shortDate(t.due_date)}</time>}
+          {area ? <b>{t.title}</b> :
+            <button className="edit-title" aria-label={"Edit " + t.title} disabled={busy}
+              title="Edit task" onClick={() => edit(t)}>{t.title}<Pencil aria-hidden="true" /></button>}
           <div className="task-meta">
             <a href={"#" + owner.slug}>{owner.name}</a>
-            {t.planned_day ? "Planned " + label(t.planned_day) : "Backlog · week of " + label(t.week_start)}
-            {t.due_date && <span>Due {label(t.due_date)}</span>}
+            {t.planned_day && (deadline || t.planned_day !== today) &&
+              <span title={label(t.planned_day)}>Planned {shortDate(t.planned_day)}</span>}
+            {deadline && !t.planned_day && <span>Backlog · {weekLabel(t.week_start)}</span>}
+            {!deadline && t.due_date &&
+              <span className="due-label" title={label(t.due_date)}>Due {shortDate(t.due_date)}</span>}
           </div>
           {t.notes && <details><summary>Notes</summary>{t.notes}</details>}
         </div>
-        <button aria-label={"Edit " + t.title} disabled={busy} onClick={() => edit(t)}><Pencil /></button>
-        <button aria-label={"Delete " + t.title} disabled={busy} onClick={() => change(t, true)}><Trash2 /></button>
+        {area && <>
+          <button aria-label={"Edit " + t.title} disabled={busy} onClick={() => edit(t)}><Pencil /></button>
+          <button aria-label={"Delete " + t.title} disabled={busy} onClick={() => change(t, true)}><Trash2 /></button>
+        </>}
       </div>
     );
   }
   const planned = weekly.filter(t => t.planned_day && t.planned_day !== today)
     .sort((a, b) => a.planned_day.localeCompare(b.planned_day));
-  function list(items, empty) {
-    return items.length ? items.map(row) : <p className="quiet">{empty}</p>;
+  function panel(Symbol, title, items, empty, deadline = false) {
+    return (
+      <section>
+        <h2><Symbol />{title}<span className="count">{items.length}</span>
+          {area && deadline && <small>All weeks</small>}
+        </h2>
+        {items.length ? items.map(t => row(t, deadline)) : <p className="quiet">{empty}</p>}
+      </section>
+    );
   }
+  const done = weekly.filter(t => t.completed).length;
   const Icon = area?.icon;
+  const agenda = <>
+    {current || !area
+      ? panel(Clock3, area ? "Today" : "Today’s to-do", visible.filter(t => t.planned_day === today), "Nothing planned for today.")
+      : panel(CalendarDays, "Planned days", planned, "No tasks planned for this week.")}
+    {panel(Flag, area ? "Upcoming deadlines" : "Upcoming", upcoming, "No upcoming deadlines.", true)}
+    {panel(Inbox, "Weekly backlog", weekly.filter(t => !t.planned_day), "No unplanned tasks for this week.")}
+  </>;
+  const otherDays = current && panel(CalendarDays, "Other planned days", planned, "No tasks planned for other days.");
   return (
     <>
-      <div className="hero task-hero" style={{ "--accent": area?.color }}>
-        <Landscape />
+      <div className={area ? "hero task-hero" : "hero task-hero home-banner"} style={{ "--accent": area?.color }}>
+        {winter ? <Landscape /> : <RegularLandscape />}
         <div>
-          <span className="sample">{area ? <Icon /> : <CalendarDays />}{label(today)}</span>
-          <h1>{area?.name || "Home"}</h1>
-          {tasks && <span>{weekly.filter(t => t.completed).length} of {weekly.length} done for the selected week</span>}
+          {area && <span className="today-label"><Icon />{label(today)}</span>}
+          <h1>{area?.name || heading(today)}</h1>
+          {area && tasks && <div className="progress">
+            <progress aria-label="Weekly completion" max={weekly.length || 1} value={done} />
+            {done} of {weekly.length} {weekly.length === 1 ? "task" : "tasks"} done {current ? "this week" : "for the selected week"}
+          </div>}
         </div>
+        {!area && <PeriodPreview today={today} winter={winter} />}
       </div>
+      {area?.starter_key === "fitness" && <Daily key={today + "-fitness"} today={today} fitness />}
+      {!area && <Summary today={today} />}
       {!active.length ? <section><p>No active areas.</p><a href="#manage">Create or restore an area</a></section>
       : !tasks ? <section role="status">{error || "Loading tasks…"}
         {error && <button onClick={() => setRetry(retry + 1)}>Retry</button>}</section>
       : <>
         <div className="week-tools">
+          {!area && <strong className="welcome">Welcome, Rizwan!</strong>}
           <button aria-label="Previous week" onClick={() => select(shift(week, -7))}><ChevronLeft /></button>
-          <b>{label(week)} – {label(shift(week, 6))}</b>
+          <b aria-live="polite">{weekLabel(week)}</b>
           <button aria-label="Next week" onClick={() => select(shift(week, 7))}><ChevronRight /></button>
           <button onClick={() => select(null)}>This week</button>
-          <button className="primary" disabled={busy} onClick={() => edit({
-            title: "", area_id: area?.id || "", week_start: week, planned_day: null,
-            notes: "", due_date: null, completed: false,
-          })}><Plus /> Add task</button>
+          <button className="primary" disabled={busy} onClick={() => add()}><Plus /> Add task</button>
         </div>
         {error && !draft && <section role="alert">{error}</section>}
         {draft && <TaskForm task={draft} active={active} fixed={!!area}
-          save={change} cancel={() => edit(null)} error={error} busy={busy} />}
-        <div className="pair task-pair">
-          <section>
-            {current && <>
-              <h2><Clock3 />Today</h2>
-              {list(weekly.filter(t => t.planned_day === today), "Nothing planned for today.")}
+          save={change} remove={() => change(draft, true)} cancel={() => edit(null)} error={error} busy={busy} />}
+        {area ? <div className="pair task-pair">{agenda}{otherDays}</div> : (
+          <div className="overview">
+            {winter && <>
+              <Snowflake className="dashboard-flake flake-start" aria-hidden="true" />
+              <Snowflake className="dashboard-flake flake-end" aria-hidden="true" />
+              <Snowflake className="dashboard-flake flake-bottom" aria-hidden="true" />
             </>}
-            <h2><CalendarDays />{current ? "Other planned days" : "Planned days"}</h2>
-            {list(planned, "No tasks planned for these days.")}
-          </section>
-          <section>
-            <h2><Inbox />Weekly backlog</h2>
-            {list(weekly.filter(t => !t.planned_day), "No unplanned tasks for this week.")}
-          </section>
-        </div>
-        <section>
-          <h2><Flag />Upcoming due dates<small>All weeks</small></h2>
-          {list(upcoming, "No upcoming deadlines.")}
-        </section>
-        {!area && <section>
-          <h2><LayoutGrid />Your areas<small>Selected week</small></h2>
-          <div className="areas">
-            {active.map(({ id, slug, name, color, icon: Badge }) => {
-              const items = weekly.filter(t => t.area_id === id);
-              return <a href={"#" + slug} key={slug} style={{ "--accent": color }}>
-                <span className="badge"><Badge /></span>{name}
-                <small>{items.filter(t => t.completed).length} of {items.length} done</small>
-              </a>;
-            })}
+            <div className="planner-column">
+              <div className="agenda">{agenda}</div>
+              <WeekStrip {...{ today, week, visible, byId, edit, add, busy }} />
+            </div>
+            <div className="focus-column">
+              <AreaOverview {...{ active, visible, weekly, today, week }} />
+              <ActivityGrid today={today} history={history} />
+            </div>
           </div>
-        </section>}
+        )}
       </>}
+      {!area && <Daily key={today} today={today} onHistory={setHistory} />}
     </>
   );
 }

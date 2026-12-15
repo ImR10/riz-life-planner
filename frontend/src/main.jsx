@@ -1,11 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { House, Moon, Sun, Layers } from "lucide-react";
+import { Contrast, House, Snowflake, Sun, Layers, Settings2 } from "lucide-react";
 import { areas } from "./areas";
+import { SSRL } from "./AreaIcons";
+import profile from "./assets/profile.png";
 import Manager, { request } from "./Manager";
 import Home from "./Home";
 import "@fontsource-variable/inter";
 import "./style.css";
+import "./overview.css";
+import "./daily.css";
 
 function currentPage() {
   return location.hash.slice(1) || "home";
@@ -29,11 +33,7 @@ function Connection() {
     const timer = setInterval(check, 15000);
     return () => clearInterval(timer);
   }, []);
-  return (
-    <small role="status" className={status} title="Backend connection">
-      {status}
-    </small>
-  );
+  return status === "Offline" && <small role="status" className="Offline">Offline</small>;
 }
 
 function App() {
@@ -41,6 +41,7 @@ function App() {
   const [dark, setDark] = useState(
     () => localStorage.getItem("theme") === "dark",
   );
+  const [winter, setWinter] = useState(() => localStorage.getItem("appearance") === "winter");
   useEffect(() => {
     function navigate() {
       setPage(currentPage());
@@ -53,6 +54,11 @@ function App() {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     localStorage.setItem("theme", document.documentElement.dataset.theme);
   }, [dark]);
+  useEffect(() => {
+    const appearance = winter ? "winter" : "regular";
+    document.documentElement.dataset.appearance = appearance;
+    localStorage.setItem("appearance", appearance);
+  }, [winter]);
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
   function load() {
@@ -66,7 +72,7 @@ function App() {
   }
   const all = (rows ?? []).map(a => ({
     ...a, slug: a.starter_key ?? "area-" + a.id,
-    icon: areas[a.starter_key]?.icon ?? Layers,
+    icon: a.name.toUpperCase() === "SSRL" ? SSRL : areas[a.starter_key]?.icon ?? Layers,
   }));
   const active = all.filter(a => !a.archived);
   const pages = { home: { name: "Home", icon: House },
@@ -81,14 +87,31 @@ function App() {
       <header>
         <div className="bar">
           <strong>
-            <svg width="31" height="31" viewBox="0 0 32 32" aria-hidden="true">
-              <rect width="32" height="32" rx="9" fill="#138469" />
-              <path fill="white" d="M5 23 13 8h5l-8 15zm8 0 8-15h5l-8 15z" />
-              <circle cx="24" cy="21" r="2.6" fill="#abefc4" />
-            </svg>
+            <img className="profile" src={profile} alt="" />
             Riz Planner
           </strong>
-          <nav>
+          <Connection />
+          <a className="manage-link" href={route === "manage" ? "#home" : "#manage"}
+            aria-label={route === "manage" ? "Back to Home" : "Manage areas"}>
+            <Settings2 /><span>{route === "manage" ? "Back to Home" : "Manage areas"}</span>
+          </a>
+          <button
+            aria-label="Dark mode"
+            aria-pressed={dark}
+            title={dark ? "Switch to light mode" : "Switch to dark mode"}
+            onClick={() => setDark(!dark)}
+          >
+            <Contrast aria-hidden="true" />
+          </button>
+          <button
+            aria-label="Winter theme"
+            aria-pressed={winter}
+            title={winter ? "Switch to Regular" : "Switch to Winter"}
+            onClick={() => setWinter(!winter)}
+          >
+            {winter ? <Snowflake aria-hidden="true" /> : <Sun aria-hidden="true" />}
+          </button>
+          <nav aria-label="Planner areas">
             {Object.entries(pages).map(([id, { name, icon: TabIcon, color }]) => (
               <a
                 key={id}
@@ -101,25 +124,13 @@ function App() {
               </a>
             ))}
           </nav>
-          <Connection />
-          <button
-            aria-label={"Use " + (dark ? "light" : "dark") + " theme"}
-            onClick={() => setDark(!dark)}
-          >
-            {dark ? <Sun /> : <Moon />}
-          </button>
         </div>
       </header>
       <main>
-        <div className="tools">
-          <a href={route === "manage" ? "#home" : "#manage"}>
-            {route === "manage" ? "Back to Home" : "Manage areas"}
-          </a>
-        </div>
         {error ? <section role="alert">{error} <button onClick={load}>Retry</button></section>
         : !rows ? <section role="status">Loading areas…</section>
         : route === "manage" ? <Manager areas={all} onSave={saved} />
-        : <Home active={active} area={page === "home" ? null : pages[page]} />}
+        : <Home active={active} area={page === "home" ? null : pages[page]} winter={winter} />}
       </main>
     </>
   );

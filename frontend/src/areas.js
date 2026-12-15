@@ -1,9 +1,10 @@
-import { Layers, Building2, CodeXml, Dumbbell, MoonStar } from "lucide-react";
+import { Building2, CodeXml, Activity } from "lucide-react";
+import { Mosque, Rivet } from "./AreaIcons";
 
 export const areas = {
-  rivet: { name: "Rivet", icon: Layers },
+  rivet: { name: "Rivet", icon: Rivet },
   dorm: { name: "dormOS", icon: Building2 },
   cs: { name: "CS Prep", icon: CodeXml },
-  fitness: { name: "Fitness", icon: Dumbbell },
-  prayer: { name: "Prayer", icon: MoonStar },
+  fitness: { name: "Activity", icon: Activity },
+  prayer: { name: "Prayer", icon: Mosque },
 };
