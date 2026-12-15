@@ -93,6 +93,7 @@ nav.home-views svg { color: inherit; width: 16px; height: 16px; }
 .calendar-layer-toggle input { accent-color: var(--green); width: 16px; height: 16px; flex: none; margin: 0; }
 .calendar-new { display: flex; align-items: center; gap: 7px; }
 .event-calendar-field { display: grid; gap: 5px; }
+.event-link-note { margin: 0; color: var(--muted); font-size: 13px; }
 .calendar-week-controls { flex-wrap: wrap; }
 .calendar-center { min-width: 0; }
 .calendar-status, .calendar-inline-message { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
@@ -143,6 +144,7 @@ nav.home-views svg { color: inherit; width: 16px; height: 16px; }
 .calendar-task-list li b { overflow-wrap: anywhere; }
 .calendar-task-list li > span { color: var(--muted); font-size: 11px; }
 .calendar-task-list a:hover { text-decoration: underline; }
+.calendar-task-list .calendar-schedule { justify-self: start; min-height: 36px; padding-inline: 10px; }
 .calendar-task-error { margin: 8px 0; }
 .calendar-task-error button { display: inline-grid; min-height: 32px; padding-inline: 8px; }
 
@@ -202,6 +204,7 @@ nav.home-views svg { color: inherit; width: 16px; height: 16px; }
 }
 .calendar-block b, .calendar-block span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .calendar-block b { font-size: 12px; }
+.calendar-block b svg.lucide { width: 12px; height: 12px; vertical-align: -2px; margin-right: 4px; }
 .calendar-block span { color: var(--muted); font-size: 10px; }
 .calendar-lane .calendar-prayer {
   position: absolute;

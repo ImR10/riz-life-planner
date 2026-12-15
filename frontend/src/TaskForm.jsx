@@ -1,7 +1,31 @@
 import React, { useEffect, useRef, useState } from "react";
 import { sunday } from "./dates";
 
-export default function TaskForm({ task, active, fixed, save, remove, cancel, busy, error }) {
+function DeleteTaskChoices({ task, count, remove, cancel, busy, error }) {
+  const [choice, setChoice] = useState("keep");
+  const keep = useRef(null);
+  useEffect(() => { keep.current.focus(); }, []);
+  return (
+    <form className="task-form" onSubmit={event => { event.preventDefault(); remove(choice); }}>
+      <h2 id="task-heading">Delete task</h2>
+      <p>“{task.title}” has {count} linked calendar {count === 1 ? "block" : "blocks"}.</p>
+      <fieldset className="task-delete-options" disabled={busy}>
+        <legend>What should happen to the blocks?</legend>
+        <label className="check-field"><input ref={keep} type="radio" name="blocks" checked={choice === "keep"}
+          onChange={() => setChoice("keep")} /> Keep blocks as standalone events</label>
+        <label className="check-field"><input type="radio" name="blocks" checked={choice === "delete"}
+          onChange={() => setChoice("delete")} /> Delete all linked blocks</label>
+      </fieldset>
+      {error && <p role="alert">{error}</p>}
+      <div className="task-actions">
+        <button type="button" disabled={busy} onClick={cancel}>Cancel</button>
+        <button type="submit" className="delete-task" disabled={busy}>Delete task</button>
+      </div>
+    </form>
+  );
+}
+
+export default function TaskForm({ task, active, fixed, save, remove, cancel, busy, error, deletion, cancelDeletion }) {
   const dialog = useRef(null);
   const [draft, setDraft] = useState(task);
   const [day, setDay] = useState(task.planned_day ?? task.week_start);
@@ -23,9 +47,10 @@ export default function TaskForm({ task, active, fixed, save, remove, cancel, bu
   return (
     <dialog ref={dialog} aria-labelledby="task-heading" onCancel={e => {
       e.preventDefault();
-      if (!busy) cancel();
+      if (!busy) (deletion ? cancelDeletion : cancel)();
     }}>
-      <form className="task-form" onSubmit={submit}>
+      {deletion ? <DeleteTaskChoices task={task} count={deletion} remove={remove}
+        cancel={cancelDeletion} busy={busy} error={error} /> : <form className="task-form" onSubmit={submit}>
         <h2 id="task-heading">{task.id ? "Edit task" : "New task"}</h2>
         <label>Title
           <input autoFocus required maxLength={200} value={draft.title}
@@ -64,11 +89,11 @@ export default function TaskForm({ task, active, fixed, save, remove, cancel, bu
         </label>}
         {(validation || error) && <p role="alert">{validation || error}</p>}
         <div className="task-actions">
-          {task.id && <button type="button" className="delete-task" disabled={busy} onClick={remove}>Delete</button>}
+          {task.id && <button type="button" className="delete-task" disabled={busy} onClick={() => remove()}>Delete</button>}
           <button type="button" onClick={cancel} disabled={busy}>Cancel</button>
           <button className="primary" disabled={busy}>{busy ? "Saving…" : "Save task"}</button>
         </div>
-      </form>
+      </form>}
     </dialog>
   );
 }

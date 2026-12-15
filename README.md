@@ -13,7 +13,8 @@ deadlines, and the weekly backlog together, with a tab for each life area.
 - [x] Horizontal calendar with saved events, area layers, and prayer times
 - [ ] AI summaries on individual area tabs
 - [ ] Automatic task carry-forward, late warnings, and a weekly review
-- [ ] Task-linked time blocks, recurring tasks, custom periods, and goal tracking
+- [x] Schedule tasks as calendar blocks without changing task dates or status
+- [ ] Recurring tasks and events, custom periods, and goal tracking
 - [ ] Running logs and dedicated CS practice tracking
 
 Already set up? Jump to [Start the app](#start-the-app).
@@ -32,6 +33,12 @@ marker visibility.
 For an existing installation, run the backend dependency install once to add
 the time-zone data package. The normal startup command then applies the
 calendar migration.
+
+Use **Schedule** beside an open task in Calendar to block out time on its
+area layer. You can schedule the same task more than once. Completing it
+keeps its blocks on the calendar. Moving the task to a different area moves
+its linked blocks to that layer. Deleting the task lets you keep its blocks
+as standalone events or delete them with the task.
 
 ## First-time setup
 

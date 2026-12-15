@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Link2 } from "lucide-react";
 import { shift } from "./dates";
 
 const hours = Array.from({ length: 24 }, (_, hour) => hour);
@@ -74,11 +75,12 @@ export default function CalendarTimeline({ week, today, minute, events, prayers,
                   {blocks.map(({ item, from, to, lane, continues }) => {
                     const times = clock.format(new Date(item.starts_at)) + " – " + clock.format(new Date(item.ends_at));
                     const details = item.title + " · " + byId.get(item.area_id).name + " · " + times +
+                      (item.task_id ? " · Linked task block" : "") +
                       (continues ? " · Continues across midnight" : "");
                     return <button type="button" className="calendar-block" key={item.id} title={details}
                       aria-label={"Edit " + details} onClick={() => edit(item)}
                       style={{ ...position(from, to, minEventMinutes), "--lane": lane, "--block-color": byId.get(item.area_id).color }}>
-                      <b>{item.title}</b><span>{times}</span>
+                      <b>{item.task_id && <Link2 aria-hidden="true" />}{item.title}</b><span>{times}</span>
                     </button>;
                   })}
                   {markers.map(({ item, from, to }) => {

@@ -3,7 +3,9 @@ from datetime import datetime
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
+from psycopg import sql
 
+from app.db import connect
 from app.main import app
 from test_support import setup_test_database
 
@@ -26,8 +28,8 @@ class CalendarEventTests(unittest.TestCase):
             "ends_at": "2026-12-14T00:30:00-05:00", "notes": "Private",
         }
 
-    def create(self):
-        response = self.client.post(self.path, json=self.event)
+    def create(self, **changes):
+        response = self.client.post(self.path, json=self.event | changes)
         self.assertEqual(response.status_code, 201, response.text)
         return response.json()["id"]
 
@@ -35,6 +37,118 @@ class CalendarEventTests(unittest.TestCase):
         response = client.get(self.path, params=self.monday)
         self.assertEqual(response.status_code, 200, response.text)
         return {row["id"]: row for row in response.json()}
+
+    def new_task(self):
+        response = self.client.post("/api/tasks", json={
+            "title": "Read notes", "area_id": self.area_id,
+            "week_start": "2026-12-13", "due_date": "2026-12-18",
+            "notes": "Task notes", "completed": False,
+        })
+        self.assertEqual(response.status_code, 201, response.text)
+        return response.json()
+
+    def task(self, task_id):
+        return next((task for task in self.client.get("/api/tasks").json() if task["id"] == task_id), None)
+
+    def test_multiple_blocks_and_event_changes_leave_task_intact(self):
+        task = self.new_task()
+        task_id = task["id"]
+        first = self.create(task_id=task_id, title="First session")
+        second = self.create(task_id=task_id, title="Second session")
+        self.assertEqual(self.task(task_id), task)
+        path = f"{self.path}/{first}"
+        response = self.client.put(path, json=self.event | {"title": "Moved", "ends_at": "2026-12-14T02:00:00-05:00"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["task_id"], task_id)
+        self.assertEqual(self.task(task_id), task)
+        self.assertEqual(self.list_monday(self.client)[second]["task_id"], task_id)
+        self.assertEqual(self.client.delete(path).status_code, 204)
+        self.assertNotIn(first, self.list_monday(self.client))
+        self.assertIn(second, self.list_monday(self.client))
+        self.assertEqual(self.task(task_id), task)
+
+    def test_task_deletion_requires_choice_and_keeps_block_details(self):
+        task_id = self.new_task()["id"]
+        first = self.create(task_id=task_id, title="Custom event title")
+        second = self.create(task_id=task_id)
+        before = self.list_monday(self.client)
+        path = f"/api/tasks/{task_id}"
+        self.assertEqual(self.client.get(path + "/linked-blocks").json(), {"count": 2})
+        conflict = self.client.delete(path)
+        self.assertEqual(conflict.status_code, 409)
+        self.assertEqual(conflict.json()["detail"]["linked_blocks"], 2)
+        self.assertIsNotNone(self.task(task_id))
+        self.assertEqual(self.client.delete(path, params={"blocks": "keep"}).status_code, 204)
+        self.assertIsNone(self.task(task_id))
+        after = self.list_monday(self.client)
+        for event_id in (first, second):
+            self.assertEqual(after[event_id], before[event_id] | {"task_id": None})
+
+    def test_delete_task_with_blocks_removes_only_its_blocks(self):
+        task_id = self.new_task()["id"]
+        other_task = self.new_task()["id"]
+        first = self.create(task_id=task_id)
+        second = self.create(task_id=task_id)
+        other = self.create(task_id=other_task)
+        standalone = self.create()
+        result = self.client.delete(f"/api/tasks/{task_id}", params={"blocks": "delete"})
+        self.assertEqual(result.status_code, 204)
+        self.assertIsNone(self.task(task_id))
+        self.assertIsNotNone(self.task(other_task))
+        remaining = self.list_monday(self.client)
+        self.assertTrue({other, standalone} <= remaining.keys())
+        self.assertTrue({first, second}.isdisjoint(remaining))
+
+    def test_task_deletion_rolls_back_block_handling_on_failure(self):
+        task = self.new_task()
+        first = self.create(task_id=task["id"])
+        second = self.create(task_id=task["id"])
+        table = sql.Identifier("calendar_rollback_" + uuid4().hex)
+        with connect() as db:
+            db.execute(sql.SQL("CREATE TABLE {} (task_id integer REFERENCES tasks(id))").format(table))
+            db.execute(sql.SQL("INSERT INTO {} VALUES (%s)").format(table), (task["id"],))
+        self.addCleanup(self.drop_table, table)
+        before = self.list_monday(self.client)
+        for choice in ("keep", "delete"):
+            with self.subTest(choice=choice):
+                result = self.client.delete(f"/api/tasks/{task['id']}", params={"blocks": choice})
+                self.assertEqual(result.status_code, 503)
+                self.assertEqual(self.task(task["id"]), task)
+                after = self.list_monday(self.client)
+                self.assertEqual([after[first], after[second]], [before[first], before[second]])
+
+    @staticmethod
+    def drop_table(table):
+        with connect() as db:
+            db.execute(sql.SQL("DROP TABLE {}").format(table))
+
+    def test_link_uses_task_area_and_survives_completion_and_archive(self):
+        task = self.new_task()
+        other_area = self.client.post("/api/areas", json={
+            "name": uuid4().hex, "color": "#336699",
+        }).json()["id"]
+        mismatched = self.client.post(self.path, json=self.event | {
+            "task_id": task["id"], "area_id": other_area,
+        })
+        self.assertEqual(mismatched.status_code, 422)
+        block = self.create(task_id=task["id"])
+        task_id = task.pop("id")
+        result = self.client.put(f"/api/tasks/{task_id}", json=task | {
+            "completed": True, "area_id": other_area,
+        })
+        self.assertEqual(result.status_code, 200, result.text)
+        listing = self.list_monday(self.client)
+        self.assertEqual(listing[block]["area_id"], other_area)
+        self.assertEqual(listing[block]["task_id"], task_id)
+        linked = self.event | {"task_id": task_id, "area_id": other_area}
+        self.assertEqual(self.client.post(self.path, json=linked).status_code, 422)
+        self.assertEqual(self.client.put(f"{self.path}/{block}", json=linked).status_code, 200)
+        area = f"/api/areas/{other_area}"
+        self.assertEqual(self.client.patch(area, json={"archived": True}).status_code, 200)
+        self.assertNotIn(block, self.list_monday(self.client))
+        self.assertEqual(self.client.post(self.path, json=linked).status_code, 404)
+        self.assertEqual(self.client.patch(area, json={"archived": False}).status_code, 200)
+        self.assertIn(block, self.list_monday(self.client))
 
     def test_overnight_persistence_edit_and_delete(self):
         event_id = self.create()

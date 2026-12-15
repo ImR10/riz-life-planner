@@ -33,7 +33,7 @@ function MiniMonth({ anchor, today, week, select }) {
   );
 }
 
-function CalendarTasks({ active, week }) {
+function CalendarTasks({ active, week, schedule }) {
   const [allOpen, setAllOpen] = useState(false);
   const [tasks, setTasks] = useState(null);
   const [error, setError] = useState("");
@@ -76,6 +76,8 @@ function CalendarTasks({ active, week }) {
               <a href={"#" + area.slug} className="calendar-area-label" style={{ "--area-color": area.color }}>{area.name}</a>
               <span>{task.planned_day ? "Planned " + label(task.planned_day, false) : "Backlog · " + weekLabel(task.week_start)}</span>
               {task.due_date && <span>Due {label(task.due_date, false)}</span>}
+              <button type="button" className="calendar-schedule" aria-label={"Schedule " + task.title}
+                onClick={() => schedule(task)}>Schedule</button>
             </li>;
           })}
         </ul>}
@@ -216,9 +218,11 @@ export default function Calendar({ active }) {
           <CalendarTimeline {...{ week, today, minute, events, prayers, byId, prayerVisible }}
             edit={event => { setNotice(""); edit({ event }); }} />
         </div>
-        <CalendarTasks {...{ active, week }} />
+        <CalendarTasks {...{ active, week }} schedule={task => { setNotice(""); edit({ task }); }} />
       </div>
-      {editor && <EventForm event={editor.event} day={anchor} active={active} close={() => edit(null)} changed={changed} />}
+      {editor && <EventForm event={editor.event} task={editor.task}
+        day={editor.task?.week_start === week && editor.task.planned_day || anchor}
+        active={active} close={() => edit(null)} changed={changed} />}
     </div>
   );
 }

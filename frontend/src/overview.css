@@ -71,6 +71,9 @@
 .agenda .task-meta { gap: 4px 9px; margin-top: 3px; }
 .task-form .check-field { display: flex; align-items: center; gap: 8px; min-height: 30px; }
 .task-form .check-field input { width: 20px; min-height: 20px; accent-color: var(--green); }
+.task-delete-options { display: grid; gap: 8px; min-width: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 9px; }
+.task-delete-options legend { padding-inline: 4px; font-weight: 600; }
+.task-delete-options input { flex: none; margin: 0; }
 .delete-task { margin-right: auto; }
 .day-grid { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); margin: 10px -6px 0; }
 .day-cell { padding: 0 4px 8px; min-height: 170px; }

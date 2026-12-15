@@ -38,6 +38,7 @@ export default function Home({ active, area, winter }) {
   const current = week === sunday(today);
   const [tasks, setTasks] = useState(null);
   const [draft, setDraft] = useState(null);
+  const [deletion, setDeletion] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -60,27 +61,49 @@ export default function Home({ active, area, winter }) {
 
   function edit(task) {
     setError("");
+    setDeletion(null);
     setDraft(task);
   }
   function add(planned_day = current ? today : week) {
     edit({ title: "", area_id: area?.id || "", week_start: week, planned_day,
       notes: "", due_date: null, completed: false });
   }
-  async function change(task, remove = false) {
+  async function change(task) {
     const { id, ...body } = task;
-    if (remove && !window.confirm('Permanently delete “' + task.title + '”?')) return;
     setBusy(true);
     setError("");
     try {
-      const saved = await api(remove ? "DELETE" : id ? "PUT" : "POST", id, remove ? undefined : body);
-      setTasks(old => remove ? old.filter(t => t.id !== id) :
-        id ? old.map(t => t.id === id ? saved : t) : [...old, saved]);
+      const saved = await api(id ? "PUT" : "POST", id, body);
+      setTasks(old => id ? old.map(t => t.id === id ? saved : t) : [...old, saved]);
       if (draft) {
         if (saved) select(saved.week_start === sunday(today) ? null : saved.week_start);
         setDraft(null);
       }
     } catch (e) {
       setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeTask(blocks) {
+    setBusy(true);
+    setError("");
+    try {
+      if (!blocks) {
+        const { count } = await api("GET", draft.id, undefined, "/linked-blocks");
+        if (count) {
+          setDeletion(count);
+          return;
+        }
+        if (!window.confirm('Permanently delete “' + draft.title + '”?')) return;
+      }
+      await api("DELETE", draft.id, undefined, blocks ? "?blocks=" + blocks : "");
+      setTasks(old => old.filter(task => task.id !== draft.id));
+      edit(null);
+    } catch (problem) {
+      if (problem.linkedBlocks) setDeletion(problem.linkedBlocks);
+      else setError(problem.message);
     } finally {
       setBusy(false);
     }
@@ -174,7 +197,8 @@ export default function Home({ active, area, winter }) {
         </div>
         {error && !draft && <section role="alert">{error}</section>}
         {draft && <TaskForm task={draft} active={active} fixed={!!area}
-          save={change} remove={() => change(draft, true)} cancel={() => edit(null)} error={error} busy={busy} />}
+          save={change} remove={removeTask} cancel={() => edit(null)} error={error} busy={busy}
+          deletion={deletion} cancelDeletion={() => { setDeletion(null); setError(""); }} />}
         {area ? <div className="pair task-pair">{agenda}{otherDays}</div> : (
           <div className="overview">
             {winter && <>
