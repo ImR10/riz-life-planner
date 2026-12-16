@@ -1,13 +1,19 @@
-import React, { useEffect, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Layers, ListTodo, Plus } from "lucide-react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { CalendarDays, ChevronLeft, ChevronRight, GripVertical, Layers, ListTodo, Minus, Plus } from "lucide-react";
 import { label, localDate, shift, sunday, weekday, weekLabel } from "./dates";
 import { taskRequest } from "./taskApi";
 
 import CalendarTimeline, { weekdays } from "./CalendarTimeline";
+import CalendarBlockDetails from "./CalendarBlockDetails";
 import EventForm from "./EventForm";
 import { eventRequest } from "./calendarApi";
 import { prayerWeek, readPrayerLocation } from "./prayerSchedule";
+import useCalendarDrag from "./useCalendarDrag";
 const monthName = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
+const zoomLevels = [75, 100, 125, 150, 175, 200];
+const dragDate = new Intl.DateTimeFormat("en-US", {
+  weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+});
 
 function MiniMonth({ anchor, today, week, select }) {
   const first = anchor.slice(0, 8) + "01";
@@ -33,8 +39,7 @@ function MiniMonth({ anchor, today, week, select }) {
   );
 }
 
-function CalendarTasks({ active, week, schedule }) {
-  const [allOpen, setAllOpen] = useState(false);
+function useCalendarTasks() {
   const [tasks, setTasks] = useState(null);
   const [error, setError] = useState("");
   const [attempt, retry] = useState(0);
@@ -47,7 +52,12 @@ function CalendarTasks({ active, week, schedule }) {
     });
     return () => { ignore = true; };
   }, [attempt]);
+  return { tasks, error, retry() { setError(""); retry(value => value + 1); } };
+}
 
+function CalendarTasks({ active, week, schedule, startDrag, taskList }) {
+  const [allOpen, setAllOpen] = useState(false);
+  const { tasks, error, retry } = taskList;
   const byId = new Map(active.map(area => [area.id, area]));
   const end = shift(week, 6);
   const items = tasks?.filter(task => !task.completed && byId.has(task.area_id) &&
@@ -63,16 +73,17 @@ function CalendarTasks({ active, week, schedule }) {
           <option value="all">All open tasks</option>
         </select>
       </div>
-      {error ? <div role="alert" className="calendar-task-error">{error} <button type="button" onClick={() => {
-        setError("");
-        retry(value => value + 1);
-      }}>Retry</button></div> : !items ? <p role="status">Loading tasks…</p> :
+      {error ? <div role="alert" className="calendar-task-error">{error} <button type="button" onClick={retry}>
+        Retry</button></div> : !items ? <p role="status">Loading tasks…</p> :
         !items.length ? <p>{allOpen ? "No open tasks." : "No open tasks scheduled or due this week."}</p> :
         <ul className="calendar-task-list">
           {items.map(task => {
             const area = byId.get(task.area_id);
             return <li key={task.id}>
-              <b>{task.title}</b>
+              <div className="calendar-task-drag" title="Drag to the calendar or choose Schedule"
+                onPointerDown={event => startDrag(event, "task", task)}>
+                <GripVertical aria-hidden="true" /><b>{task.title}</b>
+              </div>
               <a href={"#" + area.slug} className="calendar-area-label" style={{ "--area-color": area.color }}>{area.name}</a>
               <span>{task.planned_day ? "Planned " + label(task.planned_day, false) : "Backlog · " + weekLabel(task.week_start)}</span>
               {task.due_date && <span>Due {label(task.due_date, false)}</span>}
@@ -100,7 +111,32 @@ export default function Calendar({ active }) {
   const [eventRevision, refreshEvents] = useState(0);
   const [prayerRevision, retryPrayer] = useState(0);
   const [editor, edit] = useState(null);
+  const [details, inspect] = useState(null);
+  const [zoom, setZoom] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem("planner-calendar-zoom"));
+      return zoomLevels.includes(saved) ? saved : 100;
+    } catch { return 100; }
+  });
   const [notice, setNotice] = useState("");
+  const [dragError, setDragError] = useState("");
+  const [savingDrag, setSavingDrag] = useState(false);
+  const dragPending = useRef(false);
+  const scroller = useRef(null);
+  const zoomAnchor = useRef(null);
+  const taskList = useCalendarTasks();
+  const hourWidth = 76 * zoom / 100;
+  useLayoutEffect(() => {
+    const anchor = zoomAnchor.current;
+    if (anchor && scroller.current) {
+      scroller.current.scrollLeft = anchor.hour * hourWidth - anchor.center;
+      zoomAnchor.current = null;
+    }
+  }, [hourWidth]);
+  useEffect(() => {
+    try { localStorage.setItem("planner-calendar-zoom", String(zoom)); }
+    catch { /* Zoom still works for this session. */ }
+  }, [zoom]);
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 15000);
     return () => clearInterval(timer);
@@ -155,9 +191,66 @@ export default function Calendar({ active }) {
   const events = (eventData?.items ?? []).filter(event => byId.has(event.area_id) && !hidden.includes(event.area_id));
   const prayerData = prayerResult?.key === prayerKey ? prayerResult : null;
   const prayers = prayerVisible ? prayerData?.markers ?? [] : [];
+  const { start: startDrag, preview, handlers } = useCalendarDrag({
+    scroller, onCommit: saveDrag, disabled: savingDrag || !!editor || !!details || !eventData?.items,
+  });
+
+  function zoomBy(step) {
+    const next = zoomLevels[zoomLevels.indexOf(zoom) + step];
+    if (!next) return;
+    const board = scroller.current;
+    if (board) {
+      const dayWidth = board.querySelector(".calendar-day").offsetWidth;
+      const center = (board.clientWidth - dayWidth) / 2;
+      zoomAnchor.current = { center, hour: (board.scrollLeft + center) / hourWidth };
+    }
+    setZoom(next);
+  }
+
+  async function saveDrag(operation, item, { start, end }) {
+    const creating = operation === "task";
+    if (dragPending.current ||
+        (!creating && start.getTime() === Date.parse(item.starts_at) && end.getTime() === Date.parse(item.ends_at))) return;
+    dragPending.current = true;
+    setSavingDrag(true);
+    setNotice("");
+    setDragError("");
+    try {
+      const saved = await eventRequest(creating ? "POST" : "PUT", creating ? "" : "/" + item.id, {
+        title: item.title,
+        area_id: item.area_id,
+        task_id: creating ? item.id : item.task_id,
+        starts_at: start.toISOString(), ends_at: end.toISOString(),
+        notes: creating ? "" : item.notes,
+      });
+      const startOfWeek = Date.parse(week + "T00:00");
+      const endOfWeek = Date.parse(shift(week, 7) + "T00:00");
+      if (Date.parse(saved.starts_at) < endOfWeek && Date.parse(saved.ends_at) > startOfWeek) {
+        setEventResult(result => {
+          if (result?.key !== eventKey || !result.items) return result;
+          const items = result.items.filter(event => event.id !== saved.id);
+          return { ...result, items: [...items, saved] };
+        });
+        setNotice("Event saved.");
+      } else {
+        changed(saved);
+      }
+      if (creating && hidden.includes(saved.area_id)) {
+        setHidden(ids => ids.filter(id => id !== saved.area_id));
+        setNotice("Block saved. Its calendar layer is visible now.");
+      }
+    } catch (problem) {
+      setDragError("Could not save the calendar change. " + problem.message + " Refresh to check before retrying.");
+    } finally {
+      dragPending.current = false;
+      setSavingDrag(false);
+    }
+  }
 
   function changed(event) {
     edit(null);
+    inspect(null);
+    setDragError("");
     if (event) {
       const start = new Date(event.starts_at);
       if (start >= new Date(shift(week, 7) + "T00:00") ||
@@ -172,54 +265,83 @@ export default function Calendar({ active }) {
   }
 
   return (
-    <div className="calendar-view">
+    <div className="calendar-view" data-dragging={preview ? preview.operation : undefined}
+      style={{ "--hour-width": hourWidth + "px", "--calendar-scale": zoom / 100 }} {...handlers}>
       <div className="calendar-toolbar">
         <div>
           <h1><CalendarDays aria-hidden="true" />Calendar</h1>
           <p aria-live="polite">{weekLabel(week)}</p>
         </div>
-        <div className="calendar-week-controls" role="group" aria-label="Calendar week">
-          <button type="button" aria-label="Previous calendar week" onClick={() => select(shift(anchor, -7))}><ChevronLeft aria-hidden="true" /></button>
-          <button type="button" aria-label="Next calendar week" onClick={() => select(shift(anchor, 7))}><ChevronRight aria-hidden="true" /></button>
-          <button type="button" onClick={() => { setNow(new Date()); select(null); }}>Today</button>
-          <button type="button" className="primary calendar-new" disabled={!active.length}
+        <div className="calendar-toolbar-actions">
+          <div className="calendar-week-controls" role="group" aria-label="Calendar week">
+            <button type="button" aria-label="Previous calendar week" onClick={() => select(shift(anchor, -7))}><ChevronLeft aria-hidden="true" /></button>
+            <button type="button" aria-label="Next calendar week" onClick={() => select(shift(anchor, 7))}><ChevronRight aria-hidden="true" /></button>
+            <button type="button" onClick={() => { setNow(new Date()); select(null); }}>Today</button>
+          </div>
+          <button type="button" className="primary calendar-new" disabled={!active.length || savingDrag}
             onClick={() => { setNotice(""); edit({}); }}><Plus aria-hidden="true" /> New event</button>
         </div>
       </div>
       <div className="calendar-layout">
-        <aside className="calendar-side calendar-navigation" aria-label="Calendar navigation and layers">
-          <MiniMonth {...{ anchor, today, week, select }} />
-          <div className="calendar-layers">
-            <h2><Layers aria-hidden="true" />My calendars</h2>
-            {active.length ? <ul className="calendar-area-list">
-              {active.map(area => <li key={area.id}><label className="calendar-layer-toggle">
-                <input type="checkbox" checked={!hidden.includes(area.id)} onChange={event => {
-                  const shown = event.target.checked;
-                  setHidden(ids => shown ? ids.filter(id => id !== area.id) : [...ids, area.id]);
-                }} />
-                <span className="calendar-area-label" style={{ "--area-color": area.color }}>{area.name}</span>
-              </label></li>)}
-            </ul> : <p>Create or restore an area to add events.</p>}
-            {prayerVisible && (!location
-              ? <p>Set your location on the <a href="#home">Dashboard Prayer card</a> to see prayer times.</p>
-              : !prayerData ? <p role="status">Loading prayer times…</p>
-              : prayerData.partial ? <div className="calendar-inline-message">
-                <p role="status">{prayers.length ? "Some prayer times are unavailable." : "Prayer times are unavailable."}</p>
-                <button type="button" onClick={() => retryPrayer(n => n + 1)}>Retry</button>
-              </div> : <p className="calendar-prayer-key">Magenta markers show prayer times.</p>)}
+        <div className="calendar-left">
+          <aside className="calendar-side calendar-navigation" aria-label="Calendar navigation and layers">
+            <MiniMonth {...{ anchor, today, week, select }} />
+            <div className="calendar-layers">
+              <h2><Layers aria-hidden="true" />My calendars</h2>
+              {active.length ? <ul className="calendar-area-list">
+                {active.map(area => <li key={area.id}><label className="calendar-layer-toggle">
+                  <input type="checkbox" checked={!hidden.includes(area.id)} onChange={event => {
+                    const shown = event.target.checked;
+                    setHidden(ids => shown ? ids.filter(id => id !== area.id) : [...ids, area.id]);
+                  }} />
+                  <span className="calendar-area-label" style={{ "--area-color": area.color }}>{area.name}</span>
+                </label></li>)}
+              </ul> : <p>Create or restore an area to add events.</p>}
+              {prayerVisible && (!location
+                ? <p>Set your location on the <a href="#home">Dashboard Prayer card</a> to see prayer times.</p>
+                : !prayerData ? <p role="status">Loading prayer times…</p>
+                : prayerData.partial ? <div className="calendar-inline-message">
+                  <p role="status">{prayers.length ? "Some prayer times are unavailable." : "Prayer times are unavailable."}</p>
+                  <button type="button" onClick={() => retryPrayer(n => n + 1)}>Retry</button>
+                </div> : <p className="calendar-prayer-key">Magenta markers show prayer times.</p>)}
+            </div>
+          </aside>
+          <div className="calendar-zoom" role="group" aria-label="Calendar zoom">
+            <button type="button" aria-label="Zoom out" onClick={() => zoomBy(-1)}
+              disabled={zoom === zoomLevels[0] || !!preview || savingDrag}><Minus aria-hidden="true" /></button>
+            <output aria-label="Zoom level">{zoom}%</output>
+            <button type="button" aria-label="Zoom in" onClick={() => zoomBy(1)}
+              disabled={zoom === zoomLevels.at(-1) || !!preview || savingDrag}><Plus aria-hidden="true" /></button>
           </div>
-        </aside>
+        </div>
         <div className="calendar-center">
           {eventData?.error ? <div className="calendar-inline-message" role="alert">
             {eventData.error} <button type="button" onClick={() => refreshEvents(n => n + 1)}>Retry</button>
           </div> : !eventData ? <p className="calendar-status" role="status">Loading events…</p> :
             !events.length ? <p className="calendar-status" role="status">No visible events this week.</p> : null}
           {notice && <p className="calendar-status" role="status">{notice}</p>}
-          <CalendarTimeline {...{ week, today, minute, events, prayers, byId, prayerVisible }}
-            edit={event => { setNotice(""); edit({ event }); }} />
+          {savingDrag && <p className="calendar-status" role="status">Saving calendar change…</p>}
+          {dragError && <p className="calendar-status" role="alert">{dragError}</p>}
+          <CalendarTimeline {...{ week, today, minute, events, prayers, byId, prayerVisible, scroller, startDrag, preview, hourWidth }}
+            inspect={event => { if (!dragPending.current) inspect(event); }} />
         </div>
-        <CalendarTasks {...{ active, week }} schedule={task => { setNotice(""); edit({ task }); }} />
+        <CalendarTasks {...{ active, week, startDrag, taskList }} schedule={task => {
+          if (!dragPending.current) { setNotice(""); edit({ task }); }
+        }} />
       </div>
+      {preview && <div className="calendar-drag-preview" aria-hidden="true"
+        style={{
+          left: Math.max(8, Math.min(preview.x + 14, window.innerWidth - 266)),
+          top: Math.max(8, Math.min(preview.y + 17, window.innerHeight - 72)),
+        }}>
+        {preview.range ? <>
+          <b>{preview.item.title}</b>
+          <span>{dragDate.formatRange(preview.range.start, preview.range.end)}</span>
+        </> : <span>{preview.day ? "No valid time here" : "Drop on a day and time"}</span>}
+      </div>}
+      {details && !editor && <CalendarBlockDetails block={details} area={byId.get(details.area_id)}
+        task={taskList.tasks?.find(task => task.id === details.task_id)} close={() => inspect(null)}
+        edit={() => { setNotice(""); edit({ event: details }); }} />}
       {editor && <EventForm event={editor.event} task={editor.task}
         day={editor.task?.week_start === week && editor.task.planned_day || anchor}
         active={active} close={() => edit(null)} changed={changed} />}

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Check, Flame, Dumbbell, MapPin, Salad, Plus, Trash2 } from "lucide-react";
 import { Mosque } from "./AreaIcons";
+import PrayerCountdown from "./PrayerCountdown";
 import { label, weekday } from "./dates";
 import { fetchPrayerSchedule, prayerNames as prayers, readPrayerLocation as readLocation } from "./prayerSchedule";
 
@@ -78,8 +79,11 @@ function Streak({ count, workout = false, title }) {
 }
 
 async function lookup(place, today, signal) {
-  const data = await fetchPrayerSchedule(place, today, signal);
+  const data = await fetchPrayerSchedule(place, today, signal, true);
   return {
+    day: today,
+    timezone: data.timezone,
+    instants: data.instants,
     times: data.times.map(time => {
       const [h, m] = time.split(":");
       return (Number(h) % 12 || 12) + ":" + m + (Number(h) >= 12 ? " PM" : " AM");
@@ -139,8 +143,10 @@ function Prayer({ today, data, update, busy }) {
     <section>
       <h2><Mosque />Prayer<small>{label(today, false)}</small><Streak count={data.prayer_streak} title="Consecutive days with all five prayers checked." /></h2>
       <div className="prayer-body">
+        {place && schedule?.instants?.length > 0 &&
+          <PrayerCountdown key={JSON.stringify(place)} {...{ place, schedule }} />}
         <Ring value={count} max={5} description={count + " of 5 prayers checked"}><b>{count}</b> / 5</Ring>
-        <div>{prayers.map((name, i) => {
+        <div className="prayer-checklist">{prayers.map((name, i) => {
           const checked = data.prayers.includes(name);
           return <label key={name} className="prayer-line">
             <input type="checkbox" checked={checked} disabled={busy}

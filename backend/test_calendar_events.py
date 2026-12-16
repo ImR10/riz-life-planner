@@ -84,6 +84,27 @@ class CalendarEventTests(unittest.TestCase):
         for event_id in (first, second):
             self.assertEqual(after[event_id], before[event_id] | {"task_id": None})
 
+    def test_timeline_move_and_resize_preserve_task_dates_and_other_blocks(self):
+        task = self.new_task()
+        task_id = task["id"]
+        scheduled = {key: value for key, value in task.items() if key != "id"} | {
+            "planned_day": "2026-12-15", "completed": True,
+        }
+        moving = self.create(task_id=task_id, title="Move this block")
+        untouched = self.create(task_id=task_id, title="Leave this block")
+        result = self.client.put(f"/api/tasks/{task_id}", json=scheduled)
+        self.assertEqual(result.status_code, 200, result.text)
+        before = result.json()
+        other = self.list_monday(self.client)[untouched]
+        payload = self.event | {"task_id": task_id, "title": "Move this block",
+                                "starts_at": "2026-12-14T11:15:00-05:00", "ends_at": "2026-12-14T12:15:00-05:00"}
+        for end in ("2026-12-14T12:15:00-05:00", "2026-12-14T12:45:00-05:00"):
+            changed = self.client.put(f"{self.path}/{moving}", json=payload | {"ends_at": end})
+            self.assertEqual(changed.status_code, 200, changed.text)
+            self.assertEqual(datetime.fromisoformat(changed.json()["ends_at"]), datetime.fromisoformat(end))
+            self.assertEqual(self.task(task_id), before)
+            self.assertEqual(self.list_monday(self.client)[untouched], other)
+
     def test_delete_task_with_blocks_removes_only_its_blocks(self):
         task_id = self.new_task()["id"]
         other_task = self.new_task()["id"]

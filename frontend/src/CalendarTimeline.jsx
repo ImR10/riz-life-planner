@@ -1,13 +1,12 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link2 } from "lucide-react";
 import { shift } from "./dates";
+import { dayMinutes, wallMinute } from "./calendarDragMath";
+import CalendarBlockDetails from "./CalendarBlockDetails";
 
 const hours = Array.from({ length: 24 }, (_, hour) => hour);
 export const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const dayMinutes = 24 * 60;
-const minEventMinutes = 19; // About 24px at 76px per hour.
 const clock = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
-const wallMinute = date => (date.getHours() * 60 + date.getMinutes()) + date.getSeconds() / 60;
 const percent = minute => minute / dayMinutes * 100 + "%";
 
 function daySegments(items, date) {
@@ -19,11 +18,11 @@ function daySegments(items, date) {
     if (begins >= end || finishes <= start) return [];
     const from = begins < start ? 0 : wallMinute(begins);
     const to = finishes >= end ? dayMinutes : Math.max(from + 1, wallMinute(finishes));
-    return [{ item, from, to, continues: begins < start || finishes > end }];
+    return [{ item, from, to, hasStart: begins >= start, hasEnd: finishes <= end }];
   }).sort((a, b) => a.from - b.from || a.to - b.to);
 }
 
-function packEvents(segments) {
+function packEvents(segments, minEventMinutes) {
   const laneEnds = [];
   const blocks = segments.map(segment => {
     const free = laneEnds.findIndex(end => end <= segment.from);
@@ -38,14 +37,19 @@ function position(from, to, minimum = 0) {
   return { left: percent(from), width: percent(Math.min(dayMinutes, Math.max(to, from + minimum)) - from) };
 }
 
-export default function CalendarTimeline({ week, today, minute, events, prayers, byId, edit, prayerVisible }) {
-  const scroller = useRef(null);
+export default function CalendarTimeline({
+  week, today, minute, events, prayers, byId, inspect, prayerVisible, scroller, startDrag, preview, hourWidth,
+}) {
   const [selectedPrayer, selectPrayer] = useState(null);
   useEffect(() => {
     const track = scroller.current.querySelector(".calendar-hours");
     scroller.current.scrollLeft = track.offsetWidth * 7 / hours.length;
   }, []);
   const selected = prayers.find(prayer => prayer.id === selectedPrayer?.id && selectedPrayer?.week === week);
+  const ghost = preview?.range && {
+    starts_at: preview.range.start, ends_at: preview.range.end,
+  };
+  const minEventMinutes = 24 * 60 / hourWidth;
 
   return (
     <section className="calendar-timeline" aria-label="Weekly calendar">
@@ -61,7 +65,7 @@ export default function CalendarTimeline({ week, today, minute, events, prayers,
           {weekdays.map((weekday, i) => {
             const date = shift(week, i);
             const isToday = today === date;
-            const { blocks, lanes } = packEvents(daySegments(events, date));
+            const { blocks, lanes } = packEvents(daySegments(events, date), minEventMinutes);
             const markers = daySegments(prayers, date);
             return (
               <div className="calendar-row" key={date} data-today={isToday || undefined}>
@@ -69,38 +73,47 @@ export default function CalendarTimeline({ week, today, minute, events, prayers,
                   <span>{weekday}</span><b>{Number(date.slice(-2))}</b>
                   {isToday && <span className="calendar-today">Today</span>}
                 </time>
-                <div className="calendar-lane" style={{ "--event-lanes": lanes, "--prayer-space": prayerVisible ? "22px" : "0px" }}>
+                <div className="calendar-lane" data-calendar-lane={date}
+                  data-drop-day={preview?.day === date && !!ghost || undefined}
+                  style={{ "--event-lanes": lanes, "--prayer-space": prayerVisible ? "22px" : "0px" }}>
                   {isToday && <span className="calendar-now" style={{ left: percent(minute) }}
                     aria-hidden="true" title={"Now, " + clock.format(new Date(date + "T00:00").setMinutes(minute))} />}
-                  {blocks.map(({ item, from, to, lane, continues }) => {
+                  {blocks.map(({ item, from, to, lane, hasStart, hasEnd }) => {
                     const times = clock.format(new Date(item.starts_at)) + " – " + clock.format(new Date(item.ends_at));
                     const details = item.title + " · " + byId.get(item.area_id).name + " · " + times +
                       (item.task_id ? " · Linked task block" : "") +
-                      (continues ? " · Continues across midnight" : "");
+                      (!hasStart || !hasEnd ? " · Continues across midnight" : "");
                     return <button type="button" className="calendar-block" key={item.id} title={details}
-                      aria-label={"Edit " + details} onClick={() => edit(item)}
+                      aria-label={"View " + details} onClick={() => inspect(item)}
+                      data-drag-source={preview && preview.operation !== "task" && preview.item.id === item.id || undefined}
+                      onPointerDown={event => startDrag(event, event.target.dataset.resize ?? "move", item)}
                       style={{ ...position(from, to, minEventMinutes), "--lane": lane, "--block-color": byId.get(item.area_id).color }}>
                       <b>{item.task_id && <Link2 aria-hidden="true" />}{item.title}</b><span>{times}</span>
+                      {hasStart && <span className="calendar-resize" data-resize="start" aria-hidden="true" />}
+                      {hasEnd && <span className="calendar-resize" data-resize="end" aria-hidden="true" />}
                     </button>;
                   })}
                   {markers.map(({ item, from, to }) => {
                     const detail = item.title + " · " + clock.format(new Date(item.starts_at));
                     return <button type="button" key={item.id} className="calendar-prayer"
-                      style={position(from, to)}
-                      aria-label={detail} title={detail}
+                      style={{ left: percent(from), "--prayer-duration": to - from }}
+                      aria-label={detail} title={detail} aria-haspopup="dialog"
                       onClick={() => selectPrayer({ id: item.id, week })} />;
                   })}
+                  {ghost && daySegments([ghost], date).map(({ from, to }) => (
+                    <div key={date} className="calendar-drag-ghost" aria-hidden="true"
+                      style={{ ...position(from, to), "--ghost-color": byId.get(preview.item.area_id)?.color }}>
+                      {preview.item.title}
+                    </div>
+                  ))}
                 </div>
               </div>
             );
           })}
         </div>
       </div>
-      <p className="calendar-footnote" id="calendar-scroll-help">Scroll horizontally to see all 24 hours. Select an event to edit it.</p>
-      {selected && <p className="calendar-footnote calendar-prayer-detail" role="status">
-        {selected.title} · {new Date(selected.starts_at).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
-        {" · "}{clock.format(new Date(selected.starts_at))} local time
-      </p>}
+      <p className="calendar-footnote" id="calendar-scroll-help">Scroll horizontally to see all 24 hours. Select a block to view its details.</p>
+      {selected && <CalendarBlockDetails block={selected} prayer close={() => selectPrayer(null)} />}
     </section>
   );
 }

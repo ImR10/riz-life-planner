@@ -46,13 +46,18 @@
   border-radius: 8px;
 }
 :is(.daily,.split-page) p { font-size: 13px; color: var(--muted); margin: 0; line-height: 1.5; }
+.prayer-body .prayer-countdown { grid-area: 1 / 1; margin-bottom: 8px; text-align: center; }
+.prayer-countdown span { color: var(--green); font-weight: 700; font-variant-numeric: tabular-nums; }
+.prayer-countdown strong { display: inline; color: var(--ink); font-size: inherit; letter-spacing: normal; }
 .prayer-body {
   display: grid;
   grid-template-columns: minmax(85px, 1fr) minmax(158px, 1.3fr);
   align-items: center;
-  gap: 6%;
+  column-gap: 6%;
   padding: 10px 0;
 }
+.prayer-body > .prayer-ring { grid-area: 2 / 1; justify-self: center; width: 100%; }
+.prayer-checklist { grid-area: 2 / 2; justify-self: center; width: 100%; max-width: 220px; }
 .prayer-ring { position: relative; max-width: 150px; }
 .prayer-ring svg { display: block; transform: rotate(-90deg); }
 .prayer-ring circle { fill: none; stroke: var(--line); stroke-width: 12; }
@@ -131,7 +136,7 @@ h2 .streak svg.lucide { width: 15px; height: 15px; color: #d97120; }
 @media (max-width: 760px) {
   .daily { grid-template-columns: minmax(0,1fr); }
   .daily section { min-height: 0; padding-inline: 14px; }
-  .prayer-body { gap: 10px; }
+  .prayer-body { column-gap: 10px; }
   .prayer-line { min-height: 42px; }
   .food-actions button { padding: 0 5px; }
 }

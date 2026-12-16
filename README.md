@@ -40,6 +40,11 @@ keeps its blocks on the calendar. Moving the task to a different area moves
 its linked blocks to that layer. Deleting the task lets you keep its blocks
 as standalone events or delete them with the task.
 
+With a mouse, drag a task title onto a date row to schedule one hour. Drag
+the middle of a block to move it, or drag an edge to resize it in 15-minute
+increments. Press **Esc** to cancel a drag. On a phone or with the keyboard,
+use **Schedule** or open the block's edit form.
+
 ## First-time setup
 
 Install Docker Desktop (Linux containers), Node.js 22.12+, and Python 3.14

@@ -20,7 +20,7 @@ export async function fetchPrayerSchedule(place, day, signal, includeInstants = 
 
 const cache = new Map();
 
-function cachedSchedule(place, day) {
+export function cachedPrayerSchedule(place, day) {
   const key = JSON.stringify([place.city, place.state, place.country, day]);
   const saved = cache.get(key);
   if (saved && saved.expires > Date.now()) return saved.request;
@@ -34,7 +34,7 @@ function cachedSchedule(place, day) {
   return record.request;
 }
 
-function dateInZone(instant, timeZone) {
+export function dateInZone(instant, timeZone) {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone, year: "numeric", month: "2-digit", day: "2-digit",
   }).formatToParts(instant);
@@ -44,7 +44,7 @@ function dateInZone(instant, timeZone) {
 
 export async function prayerWeek(place, week) {
   const days = Array.from({ length: 7 }, (_, index) => shift(week, index));
-  const results = await Promise.allSettled(days.map(day => cachedSchedule(place, day)));
+  const results = await Promise.allSettled(days.map(day => cachedPrayerSchedule(place, day)));
   const timezone = results.find(result => result.status === "fulfilled")?.value.timezone;
   if (timezone) {
     const start = new Date(week + "T00:00");
@@ -53,7 +53,7 @@ export async function prayerWeek(place, week) {
     const lastSourceDay = dateInZone(new Date(new Date(shift(week, 7) + "T00:00").getTime() - 1), timezone);
     const extra = [-2, -1, 7, 8].map(offset => shift(week, offset))
       .filter(day => day >= firstSourceDay && day <= lastSourceDay);
-    results.push(...await Promise.allSettled(extra.map(day => cachedSchedule(place, day))));
+    results.push(...await Promise.allSettled(extra.map(day => cachedPrayerSchedule(place, day))));
   }
   return {
     partial: results.some(result => result.status === "rejected"),
