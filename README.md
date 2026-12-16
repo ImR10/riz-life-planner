@@ -9,15 +9,40 @@ deadlines, and the weekly backlog together, with a tab for each life area.
 - [x] Customizable area tabs and shared tasks saved in PostgreSQL
 - [x] Home dashboard with a seven-day view, deadlines, and weekly backlog
 - [x] Prayer times and check-ins, workout splits, nutrition logs, and activity streaks
-- [x] On-demand Gemini summaries on Home
+- [x] On-demand Gemini summaries on Home and CS Prep
+- [x] CS roadmap, manual completion, and practice history
+- [x] Prayer history, past check-ins, and a daily Qur’an reminder
 - [x] Horizontal calendar with saved events, area layers, and prayer times
-- [ ] AI summaries on individual area tabs
+- [ ] AI summaries for other areas
 - [ ] Automatic task carry-forward, late warnings, and a weekly review
 - [x] Schedule tasks as calendar blocks without changing task dates or status
 - [ ] Recurring tasks and events, custom periods, and goal tracking
-- [ ] Running logs and dedicated CS practice tracking
+- [ ] Running logs and spaced repetition for CS practice
 
 Already set up? Jump to [Start the app](#start-the-app).
+
+## CS Prep and Prayer
+
+Open **CS Prep → Roadmap** and select any topic, then a problem. Mark it
+complete independently of logging attempts. The practice grid counts attempts
+by date over 20 weeks. **Tasks** opens the original CS task view.
+
+The catalog covers 150 problems across 18 topics. The tracker supplied 149
+names. Comparing them with [NeetCode's index](https://github.com/neetcode-gh/leetcode/blob/main/.problemSiteData.json)
+identified [Count Good Nodes in Binary Tree](https://leetcode.com/problems/count-good-nodes-in-binary-tree/)
+as the missing problem. The migrations import no personal history and leave
+saved progress intact.
+
+**Generate Summary** on CS Prep sends Gemini topic totals and counts of
+attempt outcomes in the selected period. Completion counts are all-time.
+Notes and prayer records stay local. To enable summaries, set
+`GEMINI_API_KEY` and `GEMINI_MODEL` in `backend/.env` and restart FastAPI.
+
+**Prayer** shares today's check-ins and the saved city with Home. Choose
+a week, month, or year and select a past day to edit its check-ins. Totals
+use five prayers per day for the full period. Blank days mean no check-ins
+are recorded. The three sourced reminders rotate daily and work offline.
+Prayer tasks remain on Home.
 
 ## Calendar
 
@@ -26,9 +51,8 @@ local time and are saved to PostgreSQL. Each active area is a layer. Hiding
 a layer only affects this browser. To see events from an archived area again,
 restore the area under **Manage areas** and enable its layer if it was hidden.
 
-Prayer markers use the location saved on the Dashboard Prayer card. Set your
-location there if the calendar has no prayer times. The Prayer layer controls
-marker visibility.
+Prayer markers use the city saved in this browser on Home or Prayer.
+The Prayer layer controls marker visibility.
 
 For an existing installation, run the backend dependency install once to add
 the time-zone data package. The normal startup command then applies the
@@ -88,6 +112,9 @@ docker compose up -d --wait &&
 Compose starts or reuses the PostgreSQL container on `127.0.0.1:5433` and
 waits until it is ready. The migration command applies any pending database
 updates. Wait for FastAPI to print `Application startup complete`.
+On a fresh database, run `./.venv/Scripts/python.exe -m app.db --seed`
+from `backend` once for the starter tabs, including CS Prep and Prayer.
+If you archived either tab, restore it in **Manage areas**.
 
 **Terminal 2 — React**
 

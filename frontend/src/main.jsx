@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Contrast, Snowflake, Sun, Layers, Settings2 } from "lucide-react";
+import { Contrast, Snowflake, Sun, Layers, Settings2, ListChecks, Route } from "lucide-react";
+import { localDate } from "./dates";
 import { areas } from "./areas";
 import { SSRL } from "./AreaIcons";
 import AreaNav from "./AreaNav";
@@ -13,6 +14,17 @@ import "./style.css";
 import "./overview.css";
 import "./daily.css";
 import "./calendar.css";
+import CsPrep from "./CsPrep";
+import PrayerPage from "./PrayerPage";
+
+function StudyViews({ tasks }) {
+  return (
+    <nav className="home-views" aria-label="Study views">
+      <a href="#cs" aria-current={!tasks ? "page" : undefined}><Route />Roadmap</a>
+      <a href="#cs/tasks" aria-current={tasks ? "page" : undefined}><ListChecks />Tasks</a>
+    </nav>
+  );
+}
 
 function currentPage() {
   return location.hash.slice(1) || "home";
@@ -41,6 +53,11 @@ function Connection() {
 
 function App() {
   const [route, setPage] = useState(currentPage);
+  const [today, setToday] = useState(() => localDate(new Date()));
+  useEffect(() => {
+    const timer = setInterval(() => setToday(localDate(new Date())), 60000);
+    return () => clearInterval(timer);
+  }, []);
   const [dark, setDark] = useState(
     () => localStorage.getItem("theme") === "dark",
   );
@@ -78,7 +95,7 @@ function App() {
     icon: a.name.toUpperCase() === "SSRL" ? SSRL : areas[a.starter_key]?.icon ?? Layers,
   }));
   const active = all.filter(a => !a.archived);
-  const area = Object.hasOwn(homeViews, route) ? undefined : active.find(a => a.slug === route);
+  const area = active.find(a => a.slug === (route === "cs/tasks" ? "cs" : route));
   const page = area?.slug ?? "home";
   const homeView = Object.hasOwn(homeViews, route) ? route : "home";
   const View = area ? Home : homeViews[homeView].View;
@@ -122,9 +139,14 @@ function App() {
         {error ? <section role="alert">{error} <button onClick={load}>Retry</button></section>
         : !rows ? <section role="status">Loading areas…</section>
         : route === "manage" ? <Manager areas={all} onSave={saved} />
+        : area?.starter_key === "prayer" ? <PrayerPage key={today} area={area} today={today} />
+        : area?.starter_key === "cs" && route === "cs" ? (
+          <CsPrep area={area} today={today}><StudyViews /></CsPrep>
+        )
         : <>
           {!area && <HomeViews current={homeView} />}
-          <View active={active} area={area} winter={winter} />
+          {area?.starter_key === "cs" && <StudyViews tasks />}
+          <View active={active} area={area} winter={winter} today={today} />
         </>}
       </main>
     </>

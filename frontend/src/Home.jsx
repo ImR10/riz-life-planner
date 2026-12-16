@@ -10,7 +10,7 @@ import TaskForm from "./TaskForm";
 import Daily from "./Daily";
 import Summary from "./Summary";
 import { AreaOverview, PeriodPreview, ActivityGrid, WeekStrip } from "./Overview";
-import { heading, label, localDate, sunday, shift, weekLabel } from "./dates";
+import { heading, label, sunday, shift, weekLabel } from "./dates";
 import { taskRequest as api } from "./taskApi";
 
 const easternTime = new Intl.DateTimeFormat("en-US", {
@@ -30,9 +30,8 @@ function BannerClock() {
   return <time className="banner-clock" dateTime={now.toISOString()}>{easternTime.format(now)}</time>;
 }
 
-export default function Home({ active, area, winter }) {
+export default function Home({ active, area, winter, today }) {
   const [history, setHistory] = useState(null);
-  const [today, setToday] = useState(() => localDate(new Date()));
   const [selected, select] = useState(null);
   const week = selected || sunday(today);
   const current = week === sunday(today);
@@ -43,10 +42,6 @@ export default function Home({ active, area, winter }) {
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
 
-  useEffect(() => {
-    const timer = setInterval(() => setToday(localDate(new Date())), 60000);
-    return () => clearInterval(timer);
-  }, []);
   useEffect(() => {
     setError("");
     api("GET").then(setTasks).catch(e => setError(e.message));

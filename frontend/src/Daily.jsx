@@ -20,7 +20,10 @@ async function request(path, method = "GET", body) {
   if (response.status !== 204) return response.json();
 }
 
-export default function Daily({ today, fitness, onHistory }) {
+// If the user changes tabs mid-save, the next view must read after the write.
+let pendingWrite;
+
+export function useDaily(today, onHistory) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -28,7 +31,10 @@ export default function Daily({ today, fitness, onHistory }) {
     setBusy(true);
     setError("");
     try {
-      if (path) await request(path, method, body);
+      if (path) {
+        pendingWrite = request(path, method, body).finally(() => { pendingWrite = null; });
+      }
+      if (pendingWrite) await pendingWrite;
       const next = await request(today);
       setData(next);
       onHistory?.(next.history);
@@ -43,6 +49,11 @@ export default function Daily({ today, fitness, onHistory }) {
     }
   }
   useEffect(() => { update(); }, [today]);
+  return { data, update, busy, error };
+}
+
+export default function Daily({ today, fitness, onHistory }) {
+  const { data, update, busy, error } = useDaily(today, onHistory);
   if (error) return <section role="alert">Daily log unavailable. {error} <button onClick={() => update()}>Reload</button></section>;
   if (!data) return <section role="status">Loading daily log…</section>;
   const props = { today, data, update, busy };
@@ -93,7 +104,7 @@ async function lookup(place, today, signal) {
 
 const defaultCity = { city: "Acworth", state: "GA", country: "US" };
 
-function Prayer({ today, data, update, busy }) {
+export function Prayer({ today, data, update, busy, title = "Prayer" }) {
   const [place, setPlace] = useState(readLocation);
   const [schedule, setSchedule] = useState(null);
   const [message, setMessage] = useState("");
@@ -141,7 +152,7 @@ function Prayer({ today, data, update, busy }) {
   const count = data.prayers.length;
   return (
     <section>
-      <h2><Mosque />Prayer<small>{label(today, false)}</small><Streak count={data.prayer_streak} title="Consecutive days with all five prayers checked." /></h2>
+      <h2><Mosque />{title}<small>{label(today, false)}</small><Streak count={data.prayer_streak} title="Consecutive days with all five prayers checked." /></h2>
       <div className="prayer-body">
         {place && schedule?.instants?.length > 0 &&
           <PrayerCountdown key={JSON.stringify(place)} {...{ place, schedule }} />}

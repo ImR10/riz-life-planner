@@ -1,0 +1,203 @@
+.cs-title, .cs-title h1, .cs-layout .cs-breakdown > div,
+.cs-drawer-actions, .cs-problem-meta, .cs-check, .cs-drawer-actions button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cs-title { justify-content: space-between; flex-wrap: wrap; }
+.cs-title h1 { margin: 0; font-size: clamp(24px, 3vw, 31px); overflow-wrap: anywhere; }
+.cs-title h1 svg.lucide { color: color-mix(in srgb, var(--accent) 65%, var(--ink)); width: 28px; height: 28px; }
+.cs-layout, .cs-layout > aside { display: grid; align-items: start; gap: 16px; min-width: 0; }
+.cs-layout {
+  grid-template-columns: minmax(0, 1fr) clamp(330px, 26vw, 380px);
+  --cs-tint: color-mix(in srgb, var(--accent) 57%, var(--ink));
+}
+.cs-layout section { padding: 0 18px 8px; }
+.cs-layout h2 { height: 50px; font-size: 16px; }
+.cs-layout :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.cs-layout .cs-roadmap { padding-bottom: 0; container-type: inline-size; }
+.cs-tree {
+  --gap: 28px;
+  padding: 22px 12px;
+  margin: 0 -18px;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--line) 85%, transparent) 1px, transparent 1.2px) center / 18px 18px,
+    linear-gradient(140deg, color-mix(in srgb, var(--accent) 5%, transparent), transparent 50%, var(--mist));
+}
+.cs-branch {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  justify-items: center;
+  position: relative;
+}
+.cs-branch + .cs-branch { margin-top: var(--gap); }
+.cs-edges {
+  position: absolute;
+  bottom: 100%;
+  width: 100%;
+  height: var(--gap);
+  fill: none;
+  stroke: color-mix(in srgb, var(--cs-tint) 52%, var(--line));
+  stroke-width: 1.6;
+  pointer-events: none;
+}
+.cs-tree button.cs-node {
+  width: min(181px, 100% - 10px);
+  height: 60px;
+  padding: 6px 10px 8px;
+  grid-template-rows: 1fr auto;
+  background: color-mix(in srgb, var(--accent) 6%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--cs-tint) 29%, var(--line));
+  box-shadow: 0 2px 4px #0a32400b;
+}
+.cs-node b { font-weight: 640; font-size: 13px; line-height: 1.2; text-wrap: balance; }
+.cs-node span {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.cs-node progress { flex: 1; width: 0; height: 4px; background: color-mix(in srgb, var(--cs-tint) 20%, var(--panel)); }
+.cs-tree .cs-node[data-done="true"] { border-color: var(--green); background: var(--mist); }
+.cs-tree .cs-node:hover { border-color: var(--cs-tint); color: var(--cs-tint); background: var(--panel); }
+
+/* On narrow screens, connect pairs of topics along a central line. */
+@container (max-width: 635px) {
+  .cs-tree {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    position: relative;
+    gap: 12px 20px;
+    padding: 18px 14px;
+  }
+  .cs-tree::before {
+    content: "";
+    position: absolute;
+    left: calc(50% - 10px);
+    top: 51px;
+    bottom: 51px;
+    width: 20px;
+    background:
+      linear-gradient(var(--line), var(--line)) center / 2px 100% no-repeat,
+      repeating-linear-gradient(transparent 0 76px, var(--line) 76px 78px);
+  }
+  .cs-branch { display: contents; }
+  .cs-edges { display: none; }
+  .cs-tree button.cs-node { position: relative; width: 100%; padding: 6px; height: 66px; }
+  .cs-branch:is(:first-child,:last-child) .cs-node {
+    grid-column: 1 / -1;
+    justify-self: center;
+    max-width: 180px;
+  }
+}
+
+.cs-progress > div { display: grid; grid-template-columns: 40% 1fr; gap: 22px; padding: 18px 0 10px; }
+.cs-ring {
+  position: relative;
+  align-self: center;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  aspect-ratio: 1;
+  color: var(--muted);
+  font-size: 12px;
+}
+.cs-ring svg { position: absolute; inset: 0; fill: none; stroke: var(--line); stroke-width: 7; transform: rotate(-90deg); }
+.cs-ring circle + circle { stroke: var(--green); }
+.cs-ring b { font-size: 29px; font-weight: 670; color: var(--ink); }
+.cs-breakdown { display: grid; font-size: 13px; font-variant-numeric: tabular-nums; }
+.cs-layout .cs-breakdown > div { justify-content: space-between; white-space: nowrap; gap: 4px; }
+.cs-layout [data-level] { font-weight: 610; }
+.cs-layout [data-level="Easy"] { color: var(--green); }
+.cs-layout [data-level="Medium"] { color: color-mix(in srgb, #d8860c 52%, var(--ink)); }
+.cs-layout [data-level="Hard"] { color: color-mix(in srgb, #fa4e66 55%, var(--ink)); }
+.cs-practice .heatmap { grid-template-columns: 24px repeat(20, minmax(0, 1fr)); }
+.cs-practice .week-column { grid-template-rows: 18px repeat(7, minmax(12px, 1fr)); }
+.cs-practice .week-column:last-child span { direction: rtl; }
+.cs-practice [data-count="1"] { background: color-mix(in srgb, var(--green) 43%, var(--panel)); }
+.cs-practice [data-count="2"] { background: color-mix(in srgb, var(--green) 68%, var(--panel)); }
+.cs-practice [data-count="3"] { background: var(--green); }
+.cs-practice p { color: var(--muted); font-size: 13px; }
+.cs-practice p b { color: var(--ink); }
+.cs-practice p:last-child { font-size: 12px; margin: 10px 0 8px; }
+
+dialog.cs-drawer {
+  inset: 0 0 0 auto;
+  width: min(100%, 600px);
+  height: 100dvh;
+  max-height: none;
+  max-width: none;
+  margin: 0;
+  overscroll-behavior: contain;
+  padding: 0 22px max(24px, env(safe-area-inset-bottom));
+  border-radius: 16px 0 0 16px;
+}
+.cs-drawer-actions {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  padding: 14px 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.cs-drawer-actions button:last-child { margin-left: auto; }
+.cs-drawer h2 { height: auto; padding: 10px 0 18px; font-size: 23px; outline: none; }
+.cs-drawer .cs-problem-row {
+  display: grid;
+  grid-template-columns: 1fr 75px 120px;
+  text-align: left;
+  width: 100%;
+  height: auto;
+  min-height: 57px;
+  gap: 10px;
+  padding: 10px 6px;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  justify-items: start;
+  align-items: center;
+}
+.cs-problem-row > :first-child { display: flex; align-items: center; gap: 8px; }
+.cs-problem-row > :last-child { justify-self: end; color: var(--muted); font-size: 12px; }
+.cs-problem-row > :nth-child(2) { font-size: 12px; }
+.cs-problem-row svg { color: var(--muted); }
+.cs-problem-row svg[aria-label="Completed"] { color: var(--green); }
+.cs-drawer .cs-labels { min-height: 40px; color: var(--muted); font-size: 12px; }
+.cs-problem-meta { padding-top: 12px; color: var(--muted); flex-wrap: wrap; font-size: 13px; }
+.cs-problem-meta a { color: var(--green); margin-left: auto; min-height: 44px; font-weight: 600; }
+.cs-problem-meta a:hover { text-decoration: underline; }
+.cs-check { width: fit-content; min-height: 44px; cursor: pointer; font-weight: 600; }
+.cs-check input { accent-color: var(--green); width: 20px; height: 20px; margin: 0; }
+.cs-drawer .cs-attempt {
+  border-block: 1px solid var(--line);
+  margin-top: 12px;
+  padding: 18px 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+}
+.cs-attempt h3, .cs-attempt label:last-of-type { grid-column: 1 / -1; margin: 0; }
+.cs-attempt label { font-size: 13px; }
+.cs-attempt [role="status"] { color: var(--green); font-size: 13px; }
+.cs-entry { padding-block: 12px; border-top: 1px solid var(--line); }
+.cs-entry div { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.cs-entry p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 10px 0 0; }
+@media (max-width: 1030px) {
+  .cs-layout { grid-template-columns: minmax(0, 1fr); }
+  .cs-layout > aside { grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); }
+  .cs-ring { max-width: 140px; }
+}
+@media (max-width: 560px) {
+  .cs-layout, .cs-layout > aside { gap: 12px; }
+  dialog.cs-drawer { padding-inline: 14px; border-radius: 0; }
+  .cs-drawer .cs-problem-row { grid-template-columns: 1fr auto; gap: 4px; }
+  .cs-drawer .cs-labels { display: none; }
+  .cs-problem-row > :last-child { grid-column: 1 / -1; justify-self: start; padding-left: 26px; }
+  .cs-problem-row > :last-child::before { content: "Last attempted · "; }
+  .cs-drawer .cs-attempt { grid-template-columns: minmax(0,1fr); }
+  .cs-attempt [role="status"]:empty { display: none; }
+}
