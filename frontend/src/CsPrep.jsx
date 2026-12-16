@@ -4,7 +4,7 @@ import {
 } from "lucide-react";
 import Summary from "./Summary";
 import { label, weekLabel } from "./dates";
-import { completedCount, formatDuration, parseDuration, practiceWeeks, topicRows } from "./csPrepData";
+import { completedCount, formatAttemptDate, formatDuration, parseDuration, practiceWeeks, topicRows } from "./csPrepData";
 import "./csPrep.css";
 
 const outcomes = {
@@ -203,16 +203,12 @@ function AttemptForm({ today, save, cancel, busy, error }) {
       <label className="cs-field">Duration <span>(optional)</span>
         <input name="duration" type="text" maxLength={32} placeholder="1h 12m 04s" />
       </label>
-      <details className="cs-attempt-details">
-        <summary>Date and notes</summary>
-        <label className="cs-field">Date
-          <input name="day" type="date" required min="1900-01-01" max={today} defaultValue={today}
-            onInvalid={event => { event.currentTarget.closest("details").open = true; }} />
-        </label>
-        <label className="cs-field">Notes <span>(optional)</span>
-          <textarea name="notes" rows={3} maxLength={4000} />
-        </label>
-      </details>
+      <label className="cs-field">Date
+        <input name="day" type="date" required min="1900-01-01" max={today} defaultValue={today} />
+      </label>
+      <label className="cs-field">Notes <span>(optional)</span>
+        <textarea name="notes" rows={3} maxLength={4000} />
+      </label>
     </fieldset>
     {error && <p role="alert" className="cs-save-error">{error}</p>}
     <div className="cs-save-actions">
@@ -222,28 +218,40 @@ function AttemptForm({ today, save, cancel, busy, error }) {
   </form>;
 }
 
-function AttemptHistory({ attempts, savedId }) {
+function AttemptHistory({ attempts, savedId, today }) {
   return <div className="cs-history">
     <div role="status" className="cs-saved">{savedId && <><CheckCircle2 />Attempt saved</>}</div>
     {attempts.length === 0 ? <p className="quiet">No attempts logged yet.</p> :
-      <ul className="cs-attempt-list">
-        {attempts.map(attempt => (
-          <li key={attempt.id} data-saved={savedId === attempt.id || undefined} className="cs-entry">
-            <div className="cs-entry-row">
-              <div className="cs-entry-status">
-                <b data-outcome={attempt.outcome}>{outcomes[attempt.outcome]}</b>
-                <time dateTime={attempt.day}>{label(attempt.day)}</time>
-              </div>
-              <div className="cs-entry-meta">
-                {attempt.language && <span className="cs-language-tag">{attempt.language}</span>}
-                <span aria-label={"Confidence " + attempt.confidence + " of 3"}>Conf. {attempt.confidence}/3</span>
-                <span>{formatDuration(attempt) ?? "—"}</span>
-              </div>
-            </div>
-            {attempt.notes && <details className="cs-entry-notes"><summary>Notes</summary><p>{attempt.notes}</p></details>}
-          </li>
-        ))}
-      </ul>}
+      <>
+        <div className="cs-entry-row cs-entry-labels" aria-hidden="true">
+          <span>Attempt</span><span>Language</span><span>Confidence</span><span>Time</span>
+        </div>
+        <ul className="cs-attempt-list">
+          {attempts.map(attempt => {
+            const { date, relative } = formatAttemptDate(attempt.day, today);
+            return (
+              <li key={attempt.id} data-saved={savedId === attempt.id || undefined} className="cs-entry">
+                <div className="cs-entry-row">
+                  <div className="cs-entry-status">
+                    <time dateTime={attempt.day}>{date} {relative && <span>({relative})</span>}</time>
+                    <span data-outcome={attempt.outcome}>{outcomes[attempt.outcome]}</span>
+                  </div>
+                  <span>{attempt.language ? <span className="cs-language-tag">{attempt.language}</span> : "—"}</span>
+                  <span className="cs-confidence" data-confidence={attempt.confidence}
+                    role="img" aria-label={"Confidence " + attempt.confidence + " of 3"}>
+                    <span className="cs-confidence-track" aria-hidden="true">
+                      {[1, 2, 3].map(level => <i key={level} data-filled={level <= attempt.confidence || undefined} />)}
+                    </span>
+                    <span aria-hidden="true">{attempt.confidence}/3</span>
+                  </span>
+                  <span className="cs-entry-duration">{formatDuration(attempt) ?? "—"}</span>
+                </div>
+                {attempt.notes && <details className="cs-entry-notes"><summary>Notes</summary><p>{attempt.notes}</p></details>}
+              </li>
+            );
+          })}
+        </ul>
+      </>}
   </div>;
 }
 
@@ -339,7 +347,7 @@ function ProblemDetail({ problem, today, update, onAttempt, busy, setBusy }) {
     </div>
     {composing && form}
     {!history && !error && <p role="status">Loading attempts…</p>}
-    {history && <AttemptHistory attempts={history} savedId={savedId} />}
+    {history && <AttemptHistory attempts={history} savedId={savedId} today={today} />}
   </>;
 }
 

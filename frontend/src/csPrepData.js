@@ -59,3 +59,37 @@ export function formatDuration({ duration_seconds, minutes }) {
     [Math.floor(duration_seconds / 60) % 60, "m"], [duration_seconds % 60, "s"]];
   return units.filter(([value]) => value).map(([value, unit]) => value + unit).join(" ");
 }
+
+const attemptWeekday = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" });
+const attemptDate = new Intl.DateTimeFormat("en-US", {
+  month: "numeric", day: "numeric", year: "2-digit", timeZone: "UTC",
+});
+
+function monthsBefore(today, count) {
+  const date = new Date(today);
+  const day = date.getUTCDate();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() - count + 1, 0);
+  date.setUTCDate(Math.min(day, date.getUTCDate()));
+  return date.toISOString().slice(0, 10);
+}
+
+export function formatAttemptDate(day, today) {
+  const date = attemptDate.format(new Date(day));
+  if (day >= today) return { date, relative: day === today ? "today" : "" };
+  if (day === shift(today, -1)) return { date, relative: "yesterday" };
+
+  const start = sunday(today);
+  const previous = shift(start, -7);
+  if (day >= previous) {
+    const name = attemptWeekday.format(new Date(day));
+    return { date, relative: day >= start ? name : "last " + name };
+  }
+  if (day > monthsBefore(today, 1)) {
+    const weeks = (Date.parse(start) - Date.parse(sunday(day))) / (7 * 86400000);
+    return { date, relative: Math.min(weeks, 4) + " weeks ago" };
+  }
+  if (day < monthsBefore(today, 3)) return { date, relative: "over 3 months ago" };
+  const months = day === monthsBefore(today, 3) ? 3 : day <= monthsBefore(today, 2) ? 2 : 1;
+  return { date, relative: months + (months === 1 ? " month ago" : " months ago") };
+}

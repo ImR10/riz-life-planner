@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { completedCount, formatDuration, parseDuration, practiceWeeks, topicRows } from "../src/csPrepData.js";
+import { completedCount, formatAttemptDate, formatDuration, parseDuration, practiceWeeks, topicRows } from "../src/csPrepData.js";
 
 test("topic and overall completion use manual status independently of attempts", () => {
   const problems = [
@@ -33,4 +33,28 @@ test("attempt durations retain seconds and support sessions over an hour", () =>
   assert.equal(formatDuration({duration_seconds: 4324}), "1h 12m 4s");
   assert.equal(formatDuration({minutes: 9}), "9 min");
   assert.equal(formatDuration({}), null);
+});
+
+test("attempt dates use short dates and Sunday-based relative weeks", () => {
+  const today = "2026-12-16";
+  const examples = {
+    "2026-12-16": "today",
+    "2026-12-15": "yesterday",
+    "2026-12-14": "Monday",
+    "2026-12-12": "last Saturday",
+    "2026-12-07": "last Monday",
+    "2026-12-04": "2 weeks ago",
+    "2026-11-27": "3 weeks ago",
+    "2026-11-20": "4 weeks ago",
+    "2026-11-16": "1 month ago",
+    "2026-10-16": "2 months ago",
+    "2026-09-16": "3 months ago",
+    "2026-09-15": "over 3 months ago",
+  };
+  for (const [day, relative] of Object.entries(examples)) {
+    assert.equal(formatAttemptDate(day, today).relative, relative);
+  }
+  assert.equal(formatAttemptDate("2026-10-16", today).date, "10/16/26");
+  assert.equal(formatAttemptDate("2026-12-12", "2026-12-13").relative, "yesterday");
+  assert.equal(formatAttemptDate("2026-02-28", "2026-03-31").relative, "1 month ago");
 });
