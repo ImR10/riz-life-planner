@@ -88,6 +88,20 @@ class CsPrepTests(unittest.TestCase):
         self.assertEqual(self.two_sum()["last_attempted"], self.day)
         self.assertIn({"day": self.day, "count": 2}, self.roadmap()["practice"])
 
+    def test_exact_attempt_details_and_legacy_minutes(self):
+        self.log("hint", duration_seconds=89, language="Java")
+        self.log("solution", minutes=9)
+        self.log("independent", duration_seconds=4324, language="Python")
+        attempts = self.client.get(self.problem + "/attempts").json()
+        rows = [row for row in attempts if row["id"] in self.attempt_ids]
+        self.assertEqual([(r["minutes"], r["duration_seconds"], r["language"]) for r in rows],
+                         [(None, 4324, "Python"), (9, None, None), (None, 89, "Java")])
+        response = self.client.post(self.problem + "/attempts", json={
+            "day": self.day, "outcome": "hint", "confidence": 2, "minutes": 2,
+            "duration_seconds": 89,
+        })
+        self.assertEqual(response.status_code, 422)
+
     def test_invalid_attempts_are_rejected(self):
         data = {"day": self.day, "outcome": "hint", "confidence": 2}
         for invalid in ({"day": "2024-02-30"}, {"outcome": "unknown"}, {"confidence": 0},

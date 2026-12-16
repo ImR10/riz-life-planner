@@ -44,3 +44,18 @@ export function practiceWeeks(today, practice) {
     return { day, count: counts.get(day) ?? 0 };
   }));
 }
+
+export function parseDuration(value) {
+  if (!value.trim()) return null;
+  const parts = value.trim().match(/^(?:(\d+)\s*h\s*)?(?:(\d+)\s*m\s*)?(?:(\d+)\s*s)?$/i);
+  if (!parts || !parts.slice(1).some(Boolean)) return NaN;
+  const seconds = Number(parts[1] ?? 0) * 3600 + Number(parts[2] ?? 0) * 60 + Number(parts[3] ?? 0);
+  return seconds >= 1 && seconds <= 86400 ? seconds : NaN;
+}
+
+export function formatDuration({ duration_seconds, minutes }) {
+  if (duration_seconds == null) return minutes == null ? null : minutes + " min";
+  const units = [[Math.floor(duration_seconds / 3600), "h"],
+    [Math.floor(duration_seconds / 60) % 60, "m"], [duration_seconds % 60, "s"]];
+  return units.filter(([value]) => value).map(([value, unit]) => value + unit).join(" ");
+}

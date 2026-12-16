@@ -4,7 +4,7 @@ import {
 } from "lucide-react";
 import Summary from "./Summary";
 import { label, weekLabel } from "./dates";
-import { completedCount, practiceWeeks, topicRows } from "./csPrepData";
+import { completedCount, formatDuration, parseDuration, practiceWeeks, topicRows } from "./csPrepData";
 import "./csPrep.css";
 
 const outcomes = {
@@ -27,32 +27,40 @@ async function request(path, method = "GET", body) {
   return data;
 }
 
-function Connectors({ row, previous }) {
-  return (
-    <svg className="cs-edges" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      {row.map(({ parents }, i) => parents.map(parent => {
-        const x = (parent + 0.5) * 100 / previous.length;
-        const target = (i + 0.5) * 100 / row.length;
-        return <path key={i + "-" + parent} vectorEffect="non-scaling-stroke"
-          d={`M ${x} 0 C ${x} 50 ${target} 50 ${target} 100`} />;
-      }))}
-    </svg>
-  );
-}
+// Coordinates use a 1000-unit canvas. Vertical gaps leave room for branches to diverge.
+const roadmapPositions = [
+  [[490, 25]], [[358, 134], [633, 107]],
+  [[170, 251], [394, 278], [672, 245]], [[414, 386]],
+  [[344, 604], [143, 490], [652, 478]],
+  [[103, 740], [312, 771], [578, 596], [844, 625]],
+  [[507, 757], [700, 864], [895, 787]], [[740, 989]],
+];
 
 function Roadmap({ problems, select }) {
   const rows = topicRows(problems);
+  const position = (r, c) => roadmapPositions[r]?.[c] ?? [500, 989 + (r - 7) * 100];
+  const height = position(rows.length - 1, 0)[1] + 85;
   return (
     <section className="cs-roadmap">
-      <h2><Network />Practice roadmap<small>{new Set(problems.map(p => p.topic)).size} topics</small></h2>
-      <div className="cs-tree">
-        {rows.map((row, index) => (
-          <div className="cs-branch" key={index}>
-            {index > 0 && <Connectors row={row} previous={rows[index - 1]} />}
-            {row.map(({name, items}) => {
+      <h2><Network />NeetCode 150<small>{new Set(problems.map(p => p.topic)).size} topics</small></h2>
+      <div className="cs-tree" style={{ "--tree-height": height + "px" }}>
+        <svg className="cs-edges" viewBox={"0 0 1000 " + height} preserveAspectRatio="none" aria-hidden="true">
+          {rows.flatMap((row, r) => row.flatMap(({ parents }, c) => parents.map(p => {
+            const [x, y] = position(r - 1, p);
+            const [endX, endY] = position(r, c);
+            const mid = (y + 60 + endY) / 2;
+            return <path key={[r, c, p].join("-")} vectorEffect="non-scaling-stroke"
+              d={`M ${x} ${y + 60} C ${x} ${mid} ${endX} ${mid} ${endX} ${endY}`} />;
+          })))}
+        </svg>
+        {rows.map((row, r) => (
+          <div className="cs-branch" key={r}>
+            {row.map(({name, items}, c) => {
               const done = completedCount(items);
+              const [x, y] = position(r, c);
               return items.length > 0 && (
                 <button key={name} className="cs-node" onClick={() => select(name)}
+                  style={{ "--node-x": x / 10 + "%", "--node-y": y + "px" }}
                   aria-haspopup="dialog" data-done={done === items.length}>
                   <b>{name.replace("D Dynamic", "D\u00a0Dynamic")}</b>
                   <span>
@@ -74,23 +82,49 @@ function Progress({ problems }) {
   return (
     <section className="cs-progress">
       <h2><ChartPie />Completion</h2>
-      <div>
-        <div className="cs-ring">
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="50" cy="50" r="45" />
-            <circle cx="50" cy="50" r="45" pathLength="100" strokeDasharray="100"
-              strokeDashoffset={100 - completed / problems.length * 100} />
-          </svg>
-          <b>{completed}</b><span>of {problems.length}</span>
-        </div>
-        <div className="cs-breakdown">
-          {["Easy", "Medium", "Hard"].map(level => {
-            const items = problems.filter(problem => problem.difficulty === level);
-            return <div key={level}><b data-level={level}>{level}</b>{completedCount(items)} / {items.length}</div>;
-          })}
-        </div>
+      <p className="cs-progress-total"><b>{completed}</b> of {problems.length} problems complete</p>
+      <div className="cs-breakdown">
+        {["Easy", "Medium", "Hard"].map(level => {
+          const items = problems.filter(problem => problem.difficulty === level);
+          const done = completedCount(items);
+          return <div key={level} data-level={level}>
+            <b>{level}</b>
+            <progress value={done} max={items.length || 1} aria-label={level + " problems complete"} />
+            <span>{done} / {items.length}</span>
+          </div>;
+        })}
       </div>
     </section>
+  );
+}
+
+function PracticeTrend({ weeks }) {
+  const counts = weeks.map(week => week.reduce((total, day) => total + day.count, 0));
+  const max = Math.max(2, ...counts);
+  const scale = Math.ceil(max / 2) * 2;
+  const points = counts.map((n, i) => [30 + i * (280 / (counts.length - 1)), 84 - n / scale * 72]);
+  return (
+    <div className="cs-trend">
+      <h3>Attempts per week</h3>
+      <svg viewBox="0 0 320 108" role="img" aria-label="Attempts per week, most recent 20 weeks">
+        {[0, scale / 2, scale].map(n => {
+          const y = 84 - n / scale * 72;
+          return <g key={n}><text x="24" y={y + 3} textAnchor="end">{n}</text>
+            <line x1="30" x2="310" y1={y} y2={y} /></g>;
+        })}
+        <polyline points={points.map(point => point.join(",")).join(" ")} />
+        {points.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={counts[i] ? 3 : 1.8}>
+          <title>{label(weeks[i][0].day)} · {counts[i]} {counts[i] === 1 ? "attempt" : "attempts"}</title>
+        </circle>)}
+        {[0, 9, 19].map(i => <text key={i} x={points[i][0]} y="103"
+          textAnchor={i === 19 ? "end" : i === 0 ? "start" : "middle"}>
+          {label(weeks[i][0].day, false).replace(/^.*, /, "")}
+        </text>)}
+      </svg>
+      <details><summary>Weekly counts</summary><ul>
+        {weeks.map((week, i) => <li key={week[0].day}>{label(week[0].day)} · {counts[i]}</li>)}
+      </ul></details>
+    </div>
   );
 }
 
@@ -124,6 +158,7 @@ function Practice({ practice, today }) {
         <span>{[1, 2, 3].map(n => <i key={n} data-count={n} />)} 1–3+</span>
       </div>
       <p>{weekLabel(weeks[0][0].day, today)}</p>
+      <PracticeTrend weeks={weeks.map(week => week.filter(day => day.day <= today))} />
     </section>
   );
 }
@@ -146,35 +181,129 @@ function ProblemList({ items, open }) {
   );
 }
 
+function Choices({ legend, name, values, initial }) {
+  return <fieldset className={"cs-choices cs-" + name}>
+    <legend>{legend}</legend>
+    <div>{values.map(([value, label]) => (
+      <label key={value}><input type="radio" name={name} value={value}
+        required defaultChecked={value === initial} /><span>{label}</span></label>
+    ))}</div>
+  </fieldset>;
+}
+
+function AttemptForm({ today, save, cancel, busy, error }) {
+  return <form className="cs-attempt" onSubmit={save}>
+    <h3>Log an attempt</h3>
+    <fieldset className="cs-attempt-fields" disabled={busy}>
+      <Choices legend="Outcome" name="outcome" values={Object.entries(outcomes)} />
+      <div className="cs-attempt-pair">
+        <Choices legend="Confidence" name="confidence" values={[["1", "1"], ["2", "2"], ["3", "3"]]} />
+        <Choices legend="Language" name="language" values={[["Java", "Java"], ["Python", "Python"]]} initial="Java" />
+      </div>
+      <label className="cs-field">Duration <span>(optional)</span>
+        <input name="duration" type="text" maxLength={32} placeholder="1h 12m 04s" />
+      </label>
+      <details className="cs-attempt-details">
+        <summary>Date and notes</summary>
+        <label className="cs-field">Date
+          <input name="day" type="date" required min="1900-01-01" max={today} defaultValue={today}
+            onInvalid={event => { event.currentTarget.closest("details").open = true; }} />
+        </label>
+        <label className="cs-field">Notes <span>(optional)</span>
+          <textarea name="notes" rows={3} maxLength={4000} />
+        </label>
+      </details>
+    </fieldset>
+    {error && <p role="alert" className="cs-save-error">{error}</p>}
+    <div className="cs-save-actions">
+      <button type="button" onClick={cancel} disabled={busy}>Cancel</button>
+      <button className="primary" type="submit" disabled={busy}>{busy ? "Saving…" : "Save attempt"}</button>
+    </div>
+  </form>;
+}
+
+function AttemptHistory({ attempts, savedId }) {
+  return <div className="cs-history">
+    <div role="status" className="cs-saved">{savedId && <><CheckCircle2 />Attempt saved</>}</div>
+    {attempts.length === 0 ? <p className="quiet">No attempts logged yet.</p> :
+      <ul className="cs-attempt-list">
+        {attempts.map(attempt => (
+          <li key={attempt.id} data-saved={savedId === attempt.id || undefined} className="cs-entry">
+            <div className="cs-entry-row">
+              <div className="cs-entry-status">
+                <b data-outcome={attempt.outcome}>{outcomes[attempt.outcome]}</b>
+                <time dateTime={attempt.day}>{label(attempt.day)}</time>
+              </div>
+              <div className="cs-entry-meta">
+                {attempt.language && <span className="cs-language-tag">{attempt.language}</span>}
+                <span aria-label={"Confidence " + attempt.confidence + " of 3"}>Conf. {attempt.confidence}/3</span>
+                <span>{formatDuration(attempt) ?? "—"}</span>
+              </div>
+            </div>
+            {attempt.notes && <details className="cs-entry-notes"><summary>Notes</summary><p>{attempt.notes}</p></details>}
+          </li>
+        ))}
+      </ul>}
+  </div>;
+}
+
 function ProblemDetail({ problem, today, update, onAttempt, busy, setBusy }) {
   const endpoint = "/problems/" + problem.number;
   const [history, setHistory] = useState(null);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [composing, setComposing] = useState(false);
+  const [savedId, setSavedId] = useState(null);
+  const openButton = useRef(null);
+  const composer = useRef(null);
 
   function load() {
     setError("");
     request(endpoint + "/attempts").then(setHistory).catch(e => setError(e.message));
   }
   useEffect(load, [endpoint]);
+  useEffect(() => {
+    if (!savedId) return;
+    const timer = setTimeout(() => setSavedId(null), 4000);
+    return () => clearTimeout(timer);
+  }, [savedId]);
+  useEffect(() => {
+    if (composing) composer.current?.querySelector("input")?.focus();
+  }, [composing]);
+
+  function begin() {
+    setSaveError("");
+    setSavedId(null);
+    setComposing(true);
+  }
+
+  function finish() {
+    setComposing(false);
+    requestAnimationFrame(() => openButton.current?.focus());
+  }
 
   async function save(event) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const fields = Object.fromEntries(new FormData(form));
+    if (busy) return;
+    const { duration, confidence, ...fields } = Object.fromEntries(new FormData(event.currentTarget));
+    const seconds = parseDuration(duration);
+    if (Number.isNaN(seconds)) {
+      setSaveError("Enter a duration between 1 second and 24 hours using h, m or s, like 1m 29s.");
+      event.currentTarget.elements.duration.focus();
+      return;
+    }
     setBusy(true);
-    setNotice("");
-    setError("");
+    setSaveError("");
     try {
       const attempt = await request(endpoint + "/attempts", "POST", {
-        ...fields, confidence: Number(fields.confidence), minutes: Number(fields.minutes) || null,
+        ...fields, confidence: Number(confidence), duration_seconds: seconds,
       });
-      setHistory(old => [attempt, ...old].sort((a, b) => b.day.localeCompare(a.day)));
+      setHistory(old => [attempt, ...old].sort((a, b) => b.day.localeCompare(a.day) || b.id - a.id));
       onAttempt(attempt);
-      form.reset();
-      setNotice("Attempt logged.");
+      finish();
+      setSavedId(attempt.id);
     } catch (e) {
-      setError(e.message);
+      setSaveError(e.message);
     } finally {
       setBusy(false);
     }
@@ -183,7 +312,6 @@ function ProblemDetail({ problem, today, update, onAttempt, busy, setBusy }) {
   async function toggle() {
     setBusy(true);
     setError("");
-    setNotice("");
     try {
       update(await request(endpoint + "/completion", "PUT", {completed: !problem.completed}));
     } catch (e) {
@@ -192,55 +320,27 @@ function ProblemDetail({ problem, today, update, onAttempt, busy, setBusy }) {
       setBusy(false);
     }
   }
+  const form = <div className="cs-compose" ref={composer}>
+    <AttemptForm {...{today, save, busy}} cancel={finish} error={saveError} />
+  </div>;
 
-  return (
-    <>
-      <div className="cs-problem-meta">
-        #{problem.number} <b data-level={problem.difficulty}>{problem.difficulty}</b>
-        {problem.url ? <a href={problem.url} target="_blank" rel="noreferrer">
-          Open {problem.url.includes("neetcode.io") ? "NeetCode" : "LeetCode"} <ExternalLink />
-        </a> : <span>Link needed</span>}
-      </div>
+  return <>
+    <div className="cs-problem-meta">
+      <span>#{problem.number}</span><b data-level={problem.difficulty}>{problem.difficulty}</b>
       <label className="cs-check">
-        <input type="checkbox" checked={problem.completed} disabled={busy || !history} onChange={toggle} />
-        Mark complete
+        <input type="checkbox" checked={problem.completed} disabled={busy} onChange={toggle} />
+        {problem.completed ? "Completed" : "Mark complete"}
       </label>
-      {history && <form className="task-form cs-attempt" onSubmit={save}>
-        <h3>Log an attempt</h3>
-        <label>Date<input type="date" name="day" required min="1900-01-01" max={today} defaultValue={today} /></label>
-        <label>Outcome
-          <select required name="outcome" defaultValue="">
-            <option value="" disabled>Choose outcome</option>
-            {Object.entries(outcomes).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
-          </select>
-        </label>
-        <label>Confidence
-          <select required name="confidence" defaultValue="">
-            <option value="" disabled>Choose level</option>
-            <option value="1">1 · Low</option>
-            <option value="2">2 · Moderate</option>
-            <option value="3">3 · High</option>
-          </select>
-        </label>
-        <label>Minutes (optional)<input type="number" name="minutes" min="1" max="1440" /></label>
-        <label>Notes (optional)<textarea name="notes" rows={2} maxLength={4000} /></label>
-        <button className="primary" type="submit" disabled={busy}>Log attempt</button>
-        <span role="status">{notice}</span>
-      </form>}
-      {error && <p role="alert">{error} {!history && <button onClick={load}>Retry</button>}</p>}
+    </div>
+    {error && <p role="alert">{error} {!history && <button onClick={load}>Retry</button>}</p>}
+    <div className="cs-history-heading">
       <h3>Attempt history</h3>
-      {!history && !error && <p role="status">Loading attempts…</p>}
-      {history?.length === 0 && <p className="quiet">No attempts logged.</p>}
-      {history?.map(attempt => (
-        <div className="cs-entry" key={attempt.id}>
-          <b>{outcomes[attempt.outcome]}</b>
-          <div>{label(attempt.day)} · Confidence {attempt.confidence} / 3
-            {attempt.minutes && " · " + attempt.minutes + " min"}</div>
-          {attempt.notes && <p>{attempt.notes}</p>}
-        </div>
-      ))}
-    </>
-  );
+      {history && !composing && <button ref={openButton} className="primary" onClick={begin}>Log attempt</button>}
+    </div>
+    {composing && form}
+    {!history && !error && <p role="status">Loading attempts…</p>}
+    {history && <AttemptHistory attempts={history} savedId={savedId} />}
+  </>;
 }
 
 function TopicPanel({ topic, today, items, close, update, onAttempt }) {
@@ -262,7 +362,10 @@ function TopicPanel({ topic, today, items, close, update, onAttempt }) {
           : <span>{completedCount(items)} of {items.length} completed</span>}
         <button aria-label="Close topic" onClick={() => dialog.current.close()} disabled={busy}><X /></button>
       </div>
-      <h2 id="cs-heading" tabIndex={-1} ref={heading}>{problem?.title ?? topic}</h2>
+      <h2 id="cs-heading" tabIndex={-1} ref={heading}>{problem?.url ? <a className="cs-heading-link" href={problem.url} target="_blank" rel="noreferrer"
+        aria-label={problem.title + (problem.url.includes("neetcode.io") ? " on NeetCode" : " on LeetCode")}>
+        {problem.title}<ExternalLink aria-hidden="true" />
+      </a> : problem?.title ?? topic}</h2>
       {problem ? <ProblemDetail {...{problem, today, update, onAttempt, busy, setBusy}} />
         : <ProblemList items={items} open={select} />}
     </dialog>

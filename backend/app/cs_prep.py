@@ -2,7 +2,7 @@ from datetime import date, datetime, timezone
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from . import summary
 from .db import connect
@@ -21,7 +21,15 @@ class Attempt(BaseModel):
     outcome: Literal["independent", "hint", "solution", "unsolved"]
     confidence: int = Field(ge=1, le=3, strict=True)
     minutes: int | None = Field(default=None, ge=1, le=1440, strict=True)
+    duration_seconds: int | None = Field(default=None, ge=1, le=86400, strict=True)
+    language: Literal["Java", "Python"] | None = None
     notes: str = Field(default="", max_length=4000, pattern=r"^[^\x00]*$")
+
+    @model_validator(mode="after")
+    def validate_duration(self):
+        if self.minutes is not None and self.duration_seconds is not None:
+            raise ValueError("Supply one duration.")
+        return self
 
 
 class Selection(BaseModel):
@@ -77,8 +85,9 @@ def add_attempt(number: int, attempt: Attempt):
     with connect() as db:
         require_problem(db, number)
         return db.execute(
-            """INSERT INTO cs_attempts (problem_number, day, outcome, confidence, minutes, notes)
-               VALUES (%(number)s, %(day)s, %(outcome)s, %(confidence)s, %(minutes)s, %(notes)s)
+            """INSERT INTO cs_attempts (problem_number, day, outcome, confidence, minutes, notes, duration_seconds, language)
+               VALUES (%(number)s, %(day)s, %(outcome)s, %(confidence)s, %(minutes)s, %(notes)s,
+                       %(duration_seconds)s, %(language)s)
                RETURNING *""", dict(attempt.model_dump(), number=number),
         ).fetchone()
 
