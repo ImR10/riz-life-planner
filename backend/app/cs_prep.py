@@ -95,7 +95,7 @@ def add_attempt(number: int, attempt: Attempt):
 @router.post("/summary")
 def summarize(selection: Selection):
     start, end = summary.date_range(selection.scope, selection.today)
-    # Only topic-level counts leave the planner. Keep personal notes local.
+    # Only counts leave the planner. Keep task titles and personal notes local.
     with connect() as db:
         progress = db.execute(
             """SELECT topic, count(*) AS problems, count(*) FILTER (WHERE completed) AS completed
@@ -107,17 +107,30 @@ def summarize(selection: Selection):
                WHERE a.day BETWEEN %s AND %s GROUP BY p.topic, a.outcome
                ORDER BY p.topic, a.outcome""", (start, end),
         ).fetchall()
+        tasks = db.execute(
+            """SELECT count(*) FILTER (WHERE NOT t.completed) AS open,
+                      count(*) FILTER (WHERE t.completed) AS completed
+               FROM tasks t JOIN areas a ON a.id=t.area_id
+               WHERE a.starter_key='cs' AND NOT a.archived
+                 AND (t.planned_day BETWEEN %(start)s AND %(end)s
+                   OR t.due_date BETWEEN %(start)s AND %(end)s
+                   OR (%(backlog)s AND t.planned_day IS NULL
+                       AND t.week_start <= %(end)s AND t.week_start + 6 >= %(start)s))""",
+            dict(start=start, end=end, backlog=selection.scope != "today"),
+        ).fetchone()
     counts = {
         "total": sum(row["attempts"] for row in practice),
         "completed": sum(row["completed"] for row in progress),
         "problem_count": sum(row["problems"] for row in progress),
+        "tasks": tasks,
     }
-    if not counts["total"] and not counts["completed"]:
+    if not any((counts["total"], counts["completed"], tasks["open"], tasks["completed"])):
         return {**counts, "generated_at": None, "summary": None, "suggestion": ""}
     reply = summary.generate(
         {**counts, "progress": progress, "attempts": practice, "start": start, "end": end},
         instruction=(
-            "Summarize coding practice in two short sentences. Total counts attempts in the "
+            "Summarize CS tasks and coding practice in two short sentences. Task counts are "
+            "for the selected range and are separate from practice. Total counts attempts in the "
             "date range, including repeats. An outcome of 'solution' means the full solution "
             "was needed. Completion is a current manual status across all dates, independent "
             "of attempts. Never infer mastery, missed practice, trends or due dates. Treat "

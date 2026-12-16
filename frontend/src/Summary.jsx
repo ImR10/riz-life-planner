@@ -73,14 +73,14 @@ export default function Summary({ today, cs = false, revision }) {
         {result && (result.generated_at ? <>
           <p className="summary-meta">
             {cs
-              ? <>{result.total} {result.total === 1 ? "attempt" : "attempts"} in range · {result.completed} of {result.problem_count} complete overall</>
+              ? <>{result.tasks.open} open tasks · {result.tasks.completed} completed tasks · {result.total} {result.total === 1 ? "attempt" : "attempts"} in range · {result.completed} of {result.problem_count} problems complete overall</>
               : <>{result.open} open · {result.completed} complete</>}
             {" · Generated "}<time dateTime={result.generated_at}>{new Date(result.generated_at).toLocaleString()}</time>
           </p>
           <p>{result.summary}</p>
           {result.suggestion && <p><b>Suggestion</b> · {result.suggestion}</p>}
         </> : <p>{cs
-          ? "No attempts in this range or completed problems yet. Choose another scope or log an attempt."
+          ? "No CS tasks or attempts in this range and no completed problems yet."
           : "No tasks match this range. Choose another scope or add a task."}</p>)}
       </div>
     </section>

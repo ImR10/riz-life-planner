@@ -1,10 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft, ChartPie, CheckCircle2, Circle, ExternalLink, Grid3X3, Network, X,
+  ArrowLeft, ChartPie, CheckCircle2, Circle, ExternalLink, Grid3X3, Network, Target, X,
 } from "lucide-react";
-import Summary from "./Summary";
 import { label, weekLabel } from "./dates";
-import { completedCount, formatAttemptDate, formatDuration, parseDuration, practiceWeeks, topicRows } from "./csPrepData";
+import { completedCount, formatAttemptDate, formatDuration, parseDuration, practiceWeeks, shortAttemptDate, suggestedProblem, topicRows } from "./csPrepData";
 import "./csPrep.css";
 
 const outcomes = {
@@ -57,15 +56,18 @@ function Roadmap({ problems, select }) {
           <div className="cs-branch" key={r}>
             {row.map(({name, items}, c) => {
               const done = completedCount(items);
+              const complete = done === items.length;
               const [x, y] = position(r, c);
               return items.length > 0 && (
                 <button key={name} className="cs-node" onClick={() => select(name)}
                   style={{ "--node-x": x / 10 + "%", "--node-y": y + "px" }}
-                  aria-haspopup="dialog" data-done={done === items.length}>
+                  aria-haspopup="dialog" data-done={complete}
+                  aria-label={complete ? name + ", all " + done + " problems complete" : undefined}>
                   <b>{name.replace("D Dynamic", "D\u00a0Dynamic")}</b>
                   <span>
                     <progress aria-hidden="true" max={items.length} value={done} />
                     {done} / {items.length}
+                    {complete && <CheckCircle2 className="cs-node-check" aria-hidden="true" />}
                   </span>
                 </button>
               );
@@ -174,7 +176,7 @@ function ProblemList({ items, open }) {
         return <button className="cs-problem-row" key={item.number} onClick={() => open(item.number)}>
           <span><Status aria-label={item.completed ? "Completed" : "Incomplete"} />{item.title}</span>
           <span data-level={item.difficulty}>{item.difficulty}</span>
-          <span>{item.last_attempted ? label(item.last_attempted) : "—"}</span>
+          <span>{item.last_attempted ? <time dateTime={item.last_attempted}>{shortAttemptDate(item.last_attempted)}</time> : "—"}</span>
         </button>;
       })}
     </>
@@ -351,10 +353,18 @@ function ProblemDetail({ problem, today, update, onAttempt, busy, setBusy }) {
   </>;
 }
 
-function TopicPanel({ topic, today, items, close, update, onAttempt }) {
+function isBackdrop(event) {
+  if (event.target !== event.currentTarget) return false;
+  const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+  const { clientX: x, clientY: y } = event;
+  return x < left || x >= right || y < top || y >= bottom;
+}
+
+function TopicPanel({ topic, initialProblem, today, items, close, update, onAttempt }) {
   const dialog = useRef(null);
   const heading = useRef(null);
-  const [selected, select] = useState(null);
+  const startedOnBackdrop = useRef(false);
+  const [selected, select] = useState(initialProblem);
   const [busy, setBusy] = useState(false);
   const problem = items.find(p => p.number === selected);
   useEffect(() => { dialog.current.showModal(); }, []);
@@ -364,7 +374,12 @@ function TopicPanel({ topic, today, items, close, update, onAttempt }) {
   }, [selected]);
   return (
     <dialog className="cs-drawer" ref={dialog} aria-labelledby="cs-heading"
-      onClose={close} onCancel={e => { if (busy) e.preventDefault(); }}>
+      onClose={close} onCancel={e => { if (busy) e.preventDefault(); }}
+      onPointerDown={e => { startedOnBackdrop.current = isBackdrop(e); }}
+      onClick={e => {
+        if (!busy && startedOnBackdrop.current && isBackdrop(e)) dialog.current.close();
+        startedOnBackdrop.current = false;
+      }}>
       <div className="cs-drawer-actions">
         {problem ? <button onClick={() => select(null)} disabled={busy}><ArrowLeft /> {topic}</button>
           : <span>{completedCount(items)} of {items.length} completed</span>}
@@ -380,11 +395,11 @@ function TopicPanel({ topic, today, items, close, update, onAttempt }) {
   );
 }
 
-export default function CsPrep({ area, today, children }) {
+export default function CsPrep({ area, today }) {
   const [data, setData] = useState(null);
-  const [topic, select] = useState(null);
+  const [selection, select] = useState(null);
   const [error, setError] = useState("");
-  const Icon = area.icon;
+  const suggested = data && suggestedProblem(data.problems, today);
   function load() {
     setError("");
     request("").then(setData).catch(e => setError(e.message));
@@ -411,23 +426,28 @@ export default function CsPrep({ area, today, children }) {
 
   return (
     <>
-      <div className="cs-title" style={{"--accent": area.color}}>
-        <h1><Icon aria-hidden="true" />{area.name}</h1>
-        {children}
-      </div>
-      <Summary today={today} cs revision={data} />
       {error ? <section role="alert">{error} <button onClick={load}>Retry</button></section>
         : !data ? <section role="status">Loading problems…</section>
         : !data.problems.length ? <section><p>No problems in the catalog yet.</p></section>
-        : <div className="cs-layout" style={{"--accent": area.color}}>
-          <Roadmap problems={data.problems} select={select} />
-          <aside>
-            <Progress problems={data.problems} />
-            <Practice today={today} practice={data.practice} />
-          </aside>
-          {topic && <TopicPanel {...{ topic, today, update, onAttempt }}
-            items={data.problems.filter(problem => problem.topic === topic)} close={() => select(null)} />}
-        </div>}
+        : <>
+          <section className="cs-today">
+            <div>
+              <h2><Target aria-hidden="true" />Today's suggested problem</h2>
+              <p><strong>{suggested.title}</strong><span>{suggested.topic} · {suggested.difficulty}</span></p>
+            </div>
+            <button onClick={() => select({ topic: suggested.topic, initialProblem: suggested.number })}
+              aria-haspopup="dialog">{suggested.completed ? "Review problem" : "Open problem"}</button>
+          </section>
+          <div className="cs-layout" style={{"--accent": area.color}}>
+            <Roadmap problems={data.problems} select={topic => select({ topic })} />
+            <aside>
+              <Progress problems={data.problems} />
+              <Practice today={today} practice={data.practice} />
+            </aside>
+            {selection && <TopicPanel {...selection} {...{ today, update, onAttempt }}
+              items={data.problems.filter(problem => problem.topic === selection.topic)} close={() => select(null)} />}
+          </div>
+        </>}
     </>
   );
 }

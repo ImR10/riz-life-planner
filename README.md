@@ -9,7 +9,7 @@ deadlines, and the weekly backlog together, with a tab for each life area.
 - [x] Customizable area tabs and shared tasks saved in PostgreSQL
 - [x] Home dashboard with a seven-day view, deadlines, and weekly backlog
 - [x] Prayer times and check-ins, workout splits, nutrition logs, and activity streaks
-- [x] On-demand Gemini summaries on Home and CS Prep
+- [x] On-demand Gemini summaries on Home and CS Stuff → Tasks
 - [x] CS roadmap, manual completion, and practice history
 - [x] Prayer history, past check-ins, and a daily Qur’an reminder
 - [x] Horizontal calendar with saved events, area layers, and prayer times
@@ -21,11 +21,11 @@ deadlines, and the weekly backlog together, with a tab for each life area.
 
 Already set up? Jump to [Start the app](#start-the-app).
 
-## CS Prep and Prayer
+## CS Stuff and Prayer
 
-Open **CS Prep → Roadmap** and select any topic, then a problem. Mark it
-complete independently of logging attempts. The practice grid counts attempts
-by date over 20 weeks. **Tasks** opens the original CS task view.
+**CS Stuff** opens on **Tasks**. Under **NeetCode 150**, open the daily
+suggestion or select a topic and problem. Mark problems complete independently
+of logging attempts. The grid counts attempts by date over 20 weeks.
 
 The catalog covers 150 problems across 18 topics. The tracker supplied 149
 names. Comparing them with [NeetCode's index](https://github.com/neetcode-gh/leetcode/blob/main/.problemSiteData.json)
@@ -33,9 +33,10 @@ identified [Count Good Nodes in Binary Tree](https://leetcode.com/problems/count
 as the missing problem. The migrations import no personal history and leave
 saved progress intact.
 
-**Generate Summary** on CS Prep sends Gemini topic totals and counts of
-attempt outcomes in the selected period. Completion counts are all-time.
-Notes and prayer records stay local. To enable summaries, set
+**Generate Summary** on CS Stuff → Tasks sends Gemini CS task counts, topic
+completion totals, and counts of attempts by outcome for the selected period.
+Problem completion totals are all-time. Notes and prayer records stay local.
+To enable summaries, set
 `GEMINI_API_KEY` and `GEMINI_MODEL` in `backend/.env` and restart FastAPI.
 
 **Prayer** shares today's check-ins and the saved city with Home. Choose
@@ -113,8 +114,8 @@ Compose starts or reuses the PostgreSQL container on `127.0.0.1:5433` and
 waits until it is ready. The migration command applies any pending database
 updates. Wait for FastAPI to print `Application startup complete`.
 On a fresh database, run `./.venv/Scripts/python.exe -m app.db --seed`
-from `backend` once for the starter tabs, including CS Prep and Prayer.
-If you archived either tab, restore it in **Manage areas**.
+from `backend` once for the starter tabs, including CS Stuff and Prayer.  
+If you archived either tab, restore it in **Manage areas.**
 
 **Terminal 2 — React**
 

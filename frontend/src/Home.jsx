@@ -178,6 +178,7 @@ export default function Home({ active, area, winter, today }) {
       </div>
       {area?.starter_key === "fitness" && <Daily key={today + "-fitness"} today={today} fitness />}
       {!area && <Summary today={today} />}
+      {area?.starter_key === "cs" && <Summary today={today} cs revision={tasks} />}
       {!active.length ? <section><p>No active areas.</p><a href="#manage">Create or restore an area</a></section>
       : !tasks ? <section role="status">{error || "Loading tasks…"}
         {error && <button onClick={() => setRetry(retry + 1)}>Retry</button>}</section>

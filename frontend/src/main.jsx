@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Contrast, Snowflake, Sun, Layers, Settings2, ListChecks, Route } from "lucide-react";
+import { Contrast, Snowflake, Sun, Layers, Settings2, ListChecks, Route, MessageSquare } from "lucide-react";
 import { localDate } from "./dates";
 import { areas } from "./areas";
 import { SSRL } from "./AreaIcons";
@@ -17,11 +17,20 @@ import "./calendar.css";
 import CsPrep from "./CsPrep";
 import PrayerPage from "./PrayerPage";
 
-function StudyViews({ tasks }) {
+const studyViews = [
+  ["cs", "Tasks", ListChecks],
+  ["cs/neetcode", "NeetCode 150", Route],
+  ["cs/interview", "Interview Prep", MessageSquare],
+];
+
+function StudyViews({ current }) {
   return (
-    <nav className="home-views" aria-label="Study views">
-      <a href="#cs" aria-current={!tasks ? "page" : undefined}><Route />Roadmap</a>
-      <a href="#cs/tasks" aria-current={tasks ? "page" : undefined}><ListChecks />Tasks</a>
+    <nav className="home-views study-views" aria-label="CS Stuff views">
+      {studyViews.map(([id, name, Icon]) => (
+        <a key={id} href={"#" + id} aria-current={current === id ? "page" : undefined}>
+          <Icon aria-hidden="true" />{name}
+        </a>
+      ))}
     </nav>
   );
 }
@@ -95,7 +104,8 @@ function App() {
     icon: a.name.toUpperCase() === "SSRL" ? SSRL : areas[a.starter_key]?.icon ?? Layers,
   }));
   const active = all.filter(a => !a.archived);
-  const area = active.find(a => a.slug === (route === "cs/tasks" ? "cs" : route));
+  const studyView = route === "cs/tasks" ? "cs" : studyViews.find(([id]) => id === route)?.[0];
+  const area = active.find(a => a.slug === (studyView ? "cs" : route));
   const page = area?.slug ?? "home";
   const homeView = Object.hasOwn(homeViews, route) ? route : "home";
   const View = area ? Home : homeViews[homeView].View;
@@ -140,12 +150,19 @@ function App() {
         : !rows ? <section role="status">Loading areas…</section>
         : route === "manage" ? <Manager areas={all} onSave={saved} />
         : area?.starter_key === "prayer" ? <PrayerPage key={today} area={area} today={today} />
-        : area?.starter_key === "cs" && route === "cs" ? (
-          <CsPrep area={area} today={today}><StudyViews /></CsPrep>
+        : area?.starter_key === "cs" ? (
+          <>
+            <StudyViews current={studyView} />
+            {studyView === "cs/neetcode" ? <CsPrep area={area} today={today} />
+              : studyView === "cs/interview" ? <section className="cs-interview">
+                <h1>Interview Prep</h1>
+                <p>Interview practice isn’t set up yet.</p>
+              </section>
+              : <Home active={active} area={area} winter={winter} today={today} />}
+          </>
         )
         : <>
           {!area && <HomeViews current={homeView} />}
-          {area?.starter_key === "cs" && <StudyViews tasks />}
           <View active={active} area={area} winter={winter} today={today} />
         </>}
       </main>

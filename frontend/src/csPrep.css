@@ -1,12 +1,31 @@
-.cs-title, .cs-title h1, .cs-layout .cs-breakdown > div,
+.cs-layout .cs-breakdown > div,
 .cs-drawer-actions, .cs-problem-meta, .cs-check, .cs-drawer-actions button {
   display: flex;
   align-items: center;
   gap: 12px;
 }
-.cs-title { justify-content: space-between; flex-wrap: wrap; }
-.cs-title h1 { margin: 0; font-size: clamp(24px, 3vw, 31px); overflow-wrap: anywhere; }
-.cs-title h1 svg.lucide { color: color-mix(in srgb, var(--accent) 65%, var(--ink)); width: 28px; height: 28px; }
+.cs-interview { padding-block: 16px; }
+.cs-interview h1 { margin: 0; font-size: 24px; }
+.cs-interview p { color: var(--muted); margin-bottom: 0; }
+.cs-today {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 15px 20px;
+  background: linear-gradient(105deg, var(--mist), var(--panel) 68%);
+}
+.cs-today > div { min-width: 0; }
+.cs-today h2 { border: 0; height: auto; font-size: 13px; color: var(--green); }
+.cs-today p { margin: 6px 0 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.cs-today strong { font-size: 18px; letter-spacing: -.3px; }
+.cs-today p span { color: var(--muted); font-size: 13px; }
+.cs-today button { flex: none; }
+@media (max-width: 480px) {
+  nav.study-views { flex-wrap: wrap; }
+  nav.study-views a { min-height: 44px; padding-inline: 9px; }
+}
 .cs-layout, .cs-layout > aside { display: grid; align-items: start; gap: 16px; min-width: 0; }
 .cs-layout {
   grid-template-columns: minmax(0, 1fr) clamp(330px, 26vw, 380px);
@@ -45,8 +64,18 @@
   white-space: nowrap;
 }
 .cs-node progress { flex: 1; width: 0; height: 4px; background: color-mix(in srgb, var(--cs-tint) 20%, var(--panel)); }
-.cs-tree .cs-node[data-done="true"] { border-color: var(--green); background: var(--mist); }
 .cs-tree .cs-node:hover { border-color: var(--cs-tint); color: var(--cs-tint); background: var(--panel); }
+.cs-tree .cs-node[data-done="true"] {
+  color: #103b30;
+  background: #8fd6c0;
+  border-color: #40947e;
+  box-shadow: 0 2px 8px #0a324030;
+}
+.cs-tree .cs-node[data-done="true"]:hover { background: #a4e4d0; }
+.cs-node[data-done="true"] > span { color: inherit; font-weight: 650; }
+.cs-node[data-done="true"] progress::-webkit-progress-value { background: #23725e; }
+.cs-node[data-done="true"] progress::-moz-progress-bar { background: #23725e; }
+.cs-node .cs-node-check.lucide { width: 15px; height: 15px; }
 
 .cs-layout [data-level] { font-weight: 610; }
 .cs-layout [data-level="Easy"] { color: var(--green); }
@@ -184,8 +213,9 @@ dialog.cs-drawer {
 .cs-heading-link:hover { text-decoration: underline; }
 .cs-drawer .cs-problem-meta { gap: 12px; padding-block: 7px; }
 .cs-drawer .cs-check { margin-left: auto; }
-.cs-history-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 22px 0 12px; }
+.cs-history-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 18px 0 10px; }
 .cs-history-heading h3, .cs-attempt h3 { margin: 0; font-size: 16px; }
+.cs-history-heading button { font-size: 13px; white-space: nowrap; }
 .cs-attempt {
   background: var(--bg);
   border: 1px solid var(--line);

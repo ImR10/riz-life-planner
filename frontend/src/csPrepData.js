@@ -20,6 +20,14 @@ const links = [
 
 export const completedCount = items => items.filter(item => item.completed).length;
 
+export function suggestedProblem(problems, today) {
+  if (!problems.length) return null;
+  const unfinished = problems.filter(problem => !problem.completed);
+  const candidates = unfinished.length ? unfinished : problems;
+  const day = Math.floor(Date.parse(today) / 86400000);
+  return candidates[((day % candidates.length) + candidates.length) % candidates.length];
+}
+
 export function topicRows(problems) {
   const topics = new Map();
   for (const problem of problems) {
@@ -62,8 +70,9 @@ export function formatDuration({ duration_seconds, minutes }) {
 
 const attemptWeekday = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" });
 const attemptDate = new Intl.DateTimeFormat("en-US", {
-  month: "numeric", day: "numeric", year: "2-digit", timeZone: "UTC",
+  month: "2-digit", day: "2-digit", year: "2-digit", timeZone: "UTC",
 });
+export const shortAttemptDate = day => attemptDate.format(new Date(day));
 
 function monthsBefore(today, count) {
   const date = new Date(today);
@@ -75,7 +84,7 @@ function monthsBefore(today, count) {
 }
 
 export function formatAttemptDate(day, today) {
-  const date = attemptDate.format(new Date(day));
+  const date = shortAttemptDate(day);
   if (day >= today) return { date, relative: day === today ? "today" : "" };
   if (day === shift(today, -1)) return { date, relative: "yesterday" };
 

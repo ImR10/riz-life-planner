@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from app.db import connect, migrate
+from app.db import connect, migrate, seed
 from app.main import app
 from app.summary import SummaryText
 from test_support import setup_test_database
@@ -113,15 +113,26 @@ class CsPrepTests(unittest.TestCase):
         self.assertEqual(self.client.post("/api/cs/problems/0/attempts", json=data).status_code, 404)
 
     @patch("app.summary.generate", return_value=SummaryText(summary="Practice summary"))
-    def test_summary_uses_only_topic_counts_and_in_range_attempts(self, generate):
+    def test_summary_uses_cs_task_counts_and_in_range_attempts(self, generate):
         self.log("solution", notes="Private notes")
         self.log("unsolved", day="2024-12-14")
+        with connect() as db:
+            seed(db)
+        areas = {area["starter_key"]: area["id"] for area in self.client.get("/api/areas").json()}
+        for starter, day in [("cs", self.day), ("cs", "2024-12-22"), ("rivet", self.day)]:
+            task = self.client.post("/api/tasks", json={
+                "area_id": areas[starter], "title": "Private task title",
+                "week_start": day, "planned_day": day,
+            })
+            self.assertEqual(task.status_code, 201, task.text)
+            self.addCleanup(self.client.delete, "/api/tasks/" + str(task.json()["id"]))
         response = self.client.post("/api/cs/summary", json={"scope": "week", "today": self.day})
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["summary"], "Practice summary")
         data = generate.call_args.args[0]
         self.assertEqual(set(data), {"start", "end", "total", "completed", "problem_count",
-                                    "attempts", "progress"})
+                                    "attempts", "progress", "tasks"})
+        self.assertEqual(data["tasks"], {"open": 1, "completed": 0})
         self.assertEqual(data["total"], 1)
         self.assertEqual(data["attempts"], [
             {"topic": "Arrays and Hashing", "outcome": "solution", "attempts": 1}
