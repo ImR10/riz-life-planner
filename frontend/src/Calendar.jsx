@@ -6,9 +6,12 @@ import { taskRequest } from "./taskApi";
 import CalendarTimeline, { weekdays } from "./CalendarTimeline";
 import CalendarBlockDetails from "./CalendarBlockDetails";
 import EventForm from "./EventForm";
+import TaskForm from "./TaskForm";
+import { TaskDetails } from "./ItemPopover";
 import { eventRequest } from "./calendarApi";
 import { prayerWeek, readPrayerLocation } from "./prayerSchedule";
 import useCalendarDrag from "./useCalendarDrag";
+import useTaskEditor from "./useTaskEditor";
 const monthName = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
 const zoomLevels = [75, 100, 125, 150, 175, 200];
 const dragDate = new Intl.DateTimeFormat("en-US", {
@@ -52,10 +55,10 @@ function useCalendarTasks() {
     });
     return () => { ignore = true; };
   }, [attempt]);
-  return { tasks, error, retry() { setError(""); retry(value => value + 1); } };
+  return { tasks, setTasks, error, retry() { setError(""); retry(value => value + 1); } };
 }
 
-function CalendarTasks({ active, week, schedule, startDrag, taskList }) {
+function CalendarTasks({ active, week, schedule, startDrag, inspect, taskList }) {
   const [allOpen, setAllOpen] = useState(false);
   const { tasks, error, retry } = taskList;
   const byId = new Map(active.map(area => [area.id, area]));
@@ -80,10 +83,12 @@ function CalendarTasks({ active, week, schedule, startDrag, taskList }) {
           {items.map(task => {
             const area = byId.get(task.area_id);
             return <li key={task.id}>
-              <div className="calendar-task-drag" title="Drag to the calendar or choose Schedule"
-                onPointerDown={event => startDrag(event, "task", task)}>
+              <button type="button" className="calendar-task-drag" aria-haspopup="dialog"
+                title="View details or drag to schedule"
+                onPointerDown={event => startDrag(event, "task", task)}
+                onClick={event => inspect(task, event.currentTarget)}>
                 <GripVertical aria-hidden="true" /><b>{task.title}</b>
-              </div>
+              </button>
               <a href={"#" + area.slug} className="calendar-area-label" style={{ "--area-color": area.color }}>{area.name}</a>
               <span>{task.planned_day ? "Planned " + label(task.planned_day, false) : "Backlog · " + weekLabel(task.week_start)}</span>
               {task.due_date && <span>Due {label(task.due_date, false)}</span>}
@@ -125,7 +130,18 @@ export default function Calendar({ active }) {
   const scroller = useRef(null);
   const zoomAnchor = useRef(null);
   const taskList = useCalendarTasks();
-  const hourWidth = 76 * zoom / 100;
+  const taskEditor = useTaskEditor({
+    onSave(saved, editing) {
+      taskList.setTasks(old => old.map(task => task.id === saved.id ? saved : task));
+      if (editing) refreshEvents(n => n + 1);
+    },
+    onRemove(id) {
+      taskList.setTasks(old => old.filter(task => task.id !== id));
+      inspect(null);
+      refreshEvents(n => n + 1);
+    },
+  });
+  const hourWidth = 110 * zoom / 100;
   useLayoutEffect(() => {
     const anchor = zoomAnchor.current;
     if (anchor && scroller.current) {
@@ -189,11 +205,20 @@ export default function Calendar({ active }) {
 
   const eventData = eventResult?.key === eventKey ? eventResult : null;
   const events = (eventData?.items ?? []).filter(event => byId.has(event.area_id) && !hidden.includes(event.area_id));
+  const deadlines = (taskList.tasks ?? []).filter(task => task.due_date && byId.has(task.area_id) && !hidden.includes(task.area_id));
+  const detailTask = details?.kind === "task" && taskList.tasks?.find(task => task.id === details.id);
+  const detailEvent = details?.kind === "event" && (events.find(event => event.id === details.block.id) ?? details.block);
   const prayerData = prayerResult?.key === prayerKey ? prayerResult : null;
   const prayers = prayerVisible ? prayerData?.markers ?? [] : [];
   const { start: startDrag, preview, handlers } = useCalendarDrag({
-    scroller, onCommit: saveDrag, disabled: savingDrag || !!editor || !!details || !eventData?.items,
+    scroller, onCommit: saveDrag, disabled: savingDrag || !!editor || !!details || !!taskEditor.draft || !eventData?.items,
   });
+
+  function inspectTask(task, anchor) {
+    if (dragPending.current) return;
+    taskEditor.setError("");
+    inspect({ kind: "task", id: task.id, anchor });
+  }
 
   function zoomBy(step) {
     const next = zoomLevels[zoomLevels.indexOf(zoom) + step];
@@ -322,10 +347,11 @@ export default function Calendar({ active }) {
           {notice && <p className="calendar-status" role="status">{notice}</p>}
           {savingDrag && <p className="calendar-status" role="status">Saving calendar change…</p>}
           {dragError && <p className="calendar-status" role="alert">{dragError}</p>}
-          <CalendarTimeline {...{ week, today, minute, events, prayers, byId, prayerVisible, scroller, startDrag, preview, hourWidth }}
-            inspect={event => { if (!dragPending.current) inspect(event); }} />
+          <CalendarTimeline {...{ week, today, minute, events, deadlines, prayers, byId, prayerVisible, scroller, startDrag, preview, hourWidth }}
+            inspect={(block, anchor) => { if (!dragPending.current) inspect({ kind: "event", block, anchor }); }}
+            inspectTask={inspectTask} />
         </div>
-        <CalendarTasks {...{ active, week, startDrag, taskList }} schedule={task => {
+        <CalendarTasks {...{ active, week, startDrag, taskList }} inspect={inspectTask} schedule={task => {
           if (!dragPending.current) { setNotice(""); edit({ task }); }
         }} />
       </div>
@@ -339,9 +365,16 @@ export default function Calendar({ active }) {
           <span>{dragDate.formatRange(preview.range.start, preview.range.end)}</span>
         </> : <span>{preview.day ? "No valid time here" : "Drop on a day and time"}</span>}
       </div>}
-      {details && !editor && <CalendarBlockDetails block={details} area={byId.get(details.area_id)}
-        task={taskList.tasks?.find(task => task.id === details.task_id)} close={() => inspect(null)}
-        edit={() => { setNotice(""); edit({ event: details }); }} />}
+      {detailEvent && !editor && <CalendarBlockDetails block={detailEvent} anchor={details.anchor}
+        area={byId.get(detailEvent.area_id)} task={taskList.tasks?.find(task => task.id === detailEvent.task_id)}
+        close={() => inspect(null)} edit={() => { setNotice(""); edit({ event: detailEvent }); }} />}
+      {detailTask && !taskEditor.draft && <TaskDetails task={detailTask} anchor={details.anchor}
+        area={byId.get(detailTask.area_id)} close={() => inspect(null)} edit={() => taskEditor.edit(detailTask)}
+        toggle={() => taskEditor.save({ ...detailTask, completed: !detailTask.completed })}
+        busy={taskEditor.busy} error={taskEditor.error} />}
+      {taskEditor.draft && <TaskForm task={taskEditor.draft} active={active} save={taskEditor.save}
+        remove={taskEditor.remove} cancel={() => taskEditor.edit(null)} error={taskEditor.error}
+        busy={taskEditor.busy} deletion={taskEditor.deletion} cancelDeletion={taskEditor.cancelDeletion} />}
       {editor && <EventForm event={editor.event} task={editor.task}
         day={editor.task?.week_start === week && editor.task.planned_day || anchor}
         active={active} close={() => edit(null)} changed={changed} />}

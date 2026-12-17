@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from "react";
 import {
   CalendarDays, Clock3, Flag, Inbox, ChevronLeft, ChevronRight,
-  Plus, Pencil, Snowflake, Trash2,
+  Plus, Snowflake,
 } from "lucide-react";
 
 import Landscape from "./Landscape";
 import RegularLandscape from "./RegularLandscape";
 import TaskForm from "./TaskForm";
+import { TaskDetails } from "./ItemPopover";
+import useTaskEditor from "./useTaskEditor";
 import Daily from "./Daily";
 import Summary from "./Summary";
 import { AreaOverview, PeriodPreview, ActivityGrid, WeekStrip } from "./Overview";
@@ -36,17 +38,26 @@ export default function Home({ active, area, winter, today }) {
   const week = selected || sunday(today);
   const current = week === sunday(today);
   const [tasks, setTasks] = useState(null);
-  const [draft, setDraft] = useState(null);
-  const [deletion, setDeletion] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [details, setDetails] = useState(null);
+  const { draft, edit, save: change, remove: removeTask, busy, error, setError, deletion, cancelDeletion } =
+    useTaskEditor({
+      onSave(saved, editing) {
+        setTasks(old => old.some(task => task.id === saved.id)
+          ? old.map(task => task.id === saved.id ? saved : task) : [...old, saved]);
+        if (editing) select(saved.week_start === sunday(today) ? null : saved.week_start);
+      },
+      onRemove(id) {
+        setTasks(old => old.filter(task => task.id !== id));
+        setDetails(null);
+      },
+    });
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     setError("");
     api("GET").then(setTasks).catch(e => setError(e.message));
   }, [retry]);
-  useEffect(() => { setDraft(null); }, [area?.id]);
+  useEffect(() => { edit(null); setDetails(null); }, [area?.id]);
 
   const byId = new Map(active.map(a => [a.id, a]));
   const visible = (tasks || []).filter(t => byId.has(t.area_id) && (!area || t.area_id === area.id));
@@ -54,54 +65,16 @@ export default function Home({ active, area, winter, today }) {
   const upcoming = visible.filter(t => !t.completed && t.due_date >= today)
     .sort((a, b) => a.due_date.localeCompare(b.due_date));
 
-  function edit(task) {
+  const detailTask = visible.find(task => task.id === details?.id);
+  function inspect(task, anchor) {
     setError("");
-    setDeletion(null);
-    setDraft(task);
-  }
-  function add(planned_day = current ? today : week) {
-    edit({ title: "", area_id: area?.id || "", week_start: week, planned_day,
-      notes: "", due_date: null, completed: false });
-  }
-  async function change(task) {
-    const { id, ...body } = task;
-    setBusy(true);
-    setError("");
-    try {
-      const saved = await api(id ? "PUT" : "POST", id, body);
-      setTasks(old => id ? old.map(t => t.id === id ? saved : t) : [...old, saved]);
-      if (draft) {
-        if (saved) select(saved.week_start === sunday(today) ? null : saved.week_start);
-        setDraft(null);
-      }
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
+    setDetails({ id: task.id, anchor });
   }
 
-  async function removeTask(blocks) {
-    setBusy(true);
-    setError("");
-    try {
-      if (!blocks) {
-        const { count } = await api("GET", draft.id, undefined, "/linked-blocks");
-        if (count) {
-          setDeletion(count);
-          return;
-        }
-        if (!window.confirm('Permanently delete “' + draft.title + '”?')) return;
-      }
-      await api("DELETE", draft.id, undefined, blocks ? "?blocks=" + blocks : "");
-      setTasks(old => old.filter(task => task.id !== draft.id));
-      edit(null);
-    } catch (problem) {
-      if (problem.linkedBlocks) setDeletion(problem.linkedBlocks);
-      else setError(problem.message);
-    } finally {
-      setBusy(false);
-    }
+  function add(planned_day = current ? today : week) {
+    setDetails(null);
+    edit({ title: "", area_id: area?.id || "", week_start: week, planned_day,
+      notes: "", due_date: null, completed: false });
   }
 
   function shortDate(day) {
@@ -119,9 +92,8 @@ export default function Home({ active, area, winter, today }) {
           onChange={() => change({ ...t, completed: !t.completed })} />
         <div>
           {deadline && <time dateTime={t.due_date} title={label(t.due_date)}>Due {shortDate(t.due_date)}</time>}
-          {area ? <b>{t.title}</b> :
-            <button className="edit-title" aria-label={"Edit " + t.title} disabled={busy}
-              title="Edit task" onClick={() => edit(t)}>{t.title}<Pencil aria-hidden="true" /></button>}
+          <button className="edit-title" aria-label={"View " + t.title} aria-haspopup="dialog"
+            disabled={busy} onClick={event => inspect(t, event.currentTarget)}>{t.title}</button>
           <div className="task-meta">
             <a href={"#" + owner.slug}>{owner.name}</a>
             {t.planned_day && (deadline || t.planned_day !== today) &&
@@ -132,10 +104,6 @@ export default function Home({ active, area, winter, today }) {
           </div>
           {t.notes && <details><summary>Notes</summary>{t.notes}</details>}
         </div>
-        {area && <>
-          <button aria-label={"Edit " + t.title} disabled={busy} onClick={() => edit(t)}><Pencil /></button>
-          <button aria-label={"Delete " + t.title} disabled={busy} onClick={() => change(t, true)}><Trash2 /></button>
-        </>}
       </div>
     );
   }
@@ -191,10 +159,13 @@ export default function Home({ active, area, winter, today }) {
           <button onClick={() => select(null)}>This week</button>
           <button className="primary" disabled={busy} onClick={() => add()}><Plus /> Add task</button>
         </div>
-        {error && !draft && <section role="alert">{error}</section>}
+        {error && !draft && !detailTask && <section role="alert">{error}</section>}
         {draft && <TaskForm task={draft} active={active} fixed={!!area}
           save={change} remove={removeTask} cancel={() => edit(null)} error={error} busy={busy}
-          deletion={deletion} cancelDeletion={() => { setDeletion(null); setError(""); }} />}
+          deletion={deletion} cancelDeletion={cancelDeletion} />}
+        {detailTask && !draft && <TaskDetails task={detailTask} area={byId.get(detailTask.area_id)}
+          anchor={details.anchor} close={() => setDetails(null)} edit={() => edit(detailTask)}
+          toggle={() => change({ ...detailTask, completed: !detailTask.completed })} {...{ busy, error }} />}
         {area ? <div className="pair task-pair">{agenda}{otherDays}</div> : (
           <div className="overview">
             {winter && <>
@@ -204,7 +175,7 @@ export default function Home({ active, area, winter, today }) {
             </>}
             <div className="planner-column">
               <div className="agenda">{agenda}</div>
-              <WeekStrip {...{ today, week, visible, byId, edit, add, busy }} />
+              <WeekStrip {...{ today, week, visible, byId, inspect, add, busy }} />
             </div>
             <div className="focus-column">
               <AreaOverview {...{ active, visible, weekly, today, week }} />

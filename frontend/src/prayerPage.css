@@ -5,7 +5,7 @@
   font-variant-numeric: tabular-nums;
 }
 .prayer-title, .prayer-title h1, .prayer-history-heading, .prayer-range,
-.prayer-range > div, .prayer-legend, .prayer-legend span, .prayer-editor, .prayer-editor > * {
+.prayer-range > div, .prayer-legend, .prayer-legend span {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -26,7 +26,7 @@
   height: 30px;
   color: color-mix(in srgb, var(--accent) 85%, var(--ink));
 }
-.prayer-title time, .prayer-range > span, .prayer-legend, .prayer-editor p {
+.prayer-title time, .prayer-range > span, .prayer-legend {
   color: var(--muted);
   font-size: 13px;
 }
@@ -40,6 +40,9 @@
 .prayer-top .daily section[role] { padding-block: 22px; min-height: auto; }
 .prayer-top .prayer-ring circle + circle { stroke: var(--green); }
 .prayer-top .prayer-line { min-height: 40px; }
+.prayer-top [role="region"]:focus { outline-offset: 3px; }
+.prayer-past h2 button { margin-left: auto; }
+.prayer-past .prayer-body { margin-top: 12px; }
 .prayer-reminder {
   align-self: stretch;
   position: relative;
@@ -124,6 +127,73 @@
   outline-offset: 1px;
 }
 .prayer-grid button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.prayer-week-report {
+  --prayer-logged: color-mix(in srgb, #e45891 83%, var(--ink));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 18%);
+  gap: 20px;
+  align-items: stretch;
+  margin: 0 0 14px;
+}
+.prayer-grid.prayer-week {
+  grid-template-columns: max-content repeat(7, minmax(0, 1fr));
+  gap: clamp(3px, 1vw, 12px);
+}
+.prayer-week-labels, .prayer-grid.prayer-week button {
+  display: grid;
+  grid-template-rows: 28px 108px 22px;
+  gap: 5px;
+}
+.prayer-week-labels {
+  grid-template-rows: repeat(5, 1fr);
+  padding: 34px 0 28px;
+  color: var(--muted);
+  text-align: left;
+  font-size: 12px;
+}
+.prayer-week-labels span { align-self: center; }
+.prayer-grid.prayer-week button {
+  height: auto;
+  justify-items: stretch;
+  border: 1px solid transparent;
+  padding-inline: clamp(2px, .8vw, 12px);
+  background: transparent;
+}
+.prayer-grid.prayer-week button[aria-pressed="true"] { background: var(--mist); }
+.prayer-grid.prayer-week button:disabled { opacity: .55; }
+.prayer-week-day, .prayer-week-count { align-self: center; color: var(--muted); white-space: nowrap; }
+.prayer-week-day b { color: var(--ink); }
+.prayer-grid button .prayer-week-count { font-size: 12px; font-weight: 650; }
+.prayer-segments { display: grid; grid-template-rows: repeat(5, 1fr); gap: 5px; height: 100%; }
+.prayer-segments i {
+  background: color-mix(in srgb, var(--line) 48%, var(--panel));
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.prayer-segments [data-logged] { background: var(--prayer-logged); border-color: transparent; }
+.prayer-week-total {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 5px;
+  border-inline-start: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.prayer-week-total .prayer-ring { width: min(135px, 100%); }
+.prayer-week-total .prayer-ring circle + circle { stroke: var(--prayer-logged); }
+.prayer-grid.prayer-month { gap: clamp(4px, .8vw, 10px); }
+.prayer-grid.prayer-month button {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  align-items: center;
+  justify-items: center;
+  padding: 7px 2px;
+  height: clamp(62px, 7vw, 86px);
+}
+.prayer-grid button .prayer-month-count { font-size: clamp(13px, 1.7vw, 21px); font-weight: 690; }
+.prayer-grid button .prayer-month-date { font-size: 11px; }
 .prayer-year {
   --cell: 14px;
   /* Keep the weekday labels sticky across the entire scrollable year. */
@@ -151,24 +221,6 @@
 .prayer-legend { margin: 12px 0 16px; font-size: 12px; }
 .prayer-legend span { gap: 4px; }
 .prayer-legend i { width: 12px; height: 12px; border-radius: 3px; }
-.prayer-editor {
-  border-top: 1px solid var(--line);
-  padding: 12px 0 2px;
-  gap: 10px 22px;
-}
-.prayer-editor > label { font-weight: 600; font-size: 13px; }
-.prayer-editor > div { flex: 1 1 auto; gap: 0 18px; }
-.prayer-editor p { margin: 0; }
-.prayer-editor input[type="date"] {
-  padding: 0 10px;
-  font: inherit;
-  font-size: 16px;
-  color: var(--ink);
-  background: var(--bg);
-  border: 1px solid var(--line);
-  min-height: 44px;
-  border-radius: 9px;
-}
 @media (max-width: 800px) {
   .prayer-top, .prayer-page { gap: 12px; grid-template-columns: minmax(0, 1fr); }
   .prayer-reminder { min-height: 0; gap: 12px; padding: 20px; }
@@ -184,12 +236,19 @@
   .prayer-history .filters button { height: 44px; }
   .prayer-range > div { width: 100%; font-size: 13px; }
   .prayer-range button { width: 42px; }
-  .prayer-grid:not(.prayer-year) button { flex-direction: column; font-size: 12px; gap: 2px; }
-  .prayer-year { --cell: 22px; }
-  .prayer-editor > div {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
-    flex-basis: 100%;
-    gap: 0 8px;
+  .prayer-history { padding-inline: 12px; }
+  .prayer-week-report { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .prayer-week-total {
+    grid-template-columns: 90px auto;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--line);
+    padding-top: 8px;
   }
+  .prayer-week-total .prayer-ring b { font-size: 21px; }
+  .prayer-week-day b { display: block; }
+  .prayer-week-labels { font-size: 10px; }
+  .prayer-year { --cell: 22px; }
 }

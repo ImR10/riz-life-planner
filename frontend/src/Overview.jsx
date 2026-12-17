@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Snowflake, Flame, ChevronRight, Grid3X3, Layers, Plus, CalendarDays } from "lucide-react";
 import { label, sunday, shift, weekLabel } from "./dates";
+import { DayAgenda } from "./ItemPopover";
 
 export function PeriodPreview({ today, winter }) {
   const start = "2026-12-13";
@@ -18,14 +19,32 @@ export function PeriodPreview({ today, winter }) {
   );
 }
 
-export function WeekStrip({ today, week, visible, byId, edit, add, busy }) {
+export function WeekStrip({ today, week, visible, byId, inspect, add, busy }) {
+  const [agenda, showAgenda] = useState(null);
+  const itemsFor = date => visible.filter(task => task.planned_day === date || task.due_date === date);
+  function item(task, date, origin) {
+    const owner = byId.get(task.area_id);
+    const due = task.due_date === date;
+    const planned = task.planned_day === date;
+    return (
+      <button key={task.id} disabled={busy} aria-haspopup="dialog"
+        onClick={event => {
+          if (origin) showAgenda(null);
+          inspect(task, origin ?? event.currentTarget);
+        }}
+        className="day-task" style={{ "--accent": owner.color }} title={owner.name + " · " + task.title}>
+        <span>{due ? (planned ? "Planned + due" : "Due") : "Planned"}</span>
+        <b className="day-task-title">{task.completed ? <s>{task.title}</s> : task.title}</b>
+      </button>
+    );
+  }
   return (
     <section className="glance">
       <h2><CalendarDays />Week at a glance<small>{weekLabel(week)}</small></h2>
       <div className="day-grid">
         {days.map((name, i) => {
           const date = shift(week, i);
-          const items = visible.filter(t => t.planned_day === date || t.due_date === date);
+          const items = itemsFor(date);
           return (
             <div key={date} className="day-cell" aria-current={today === date ? "date" : undefined}>
               <button className="day-add" disabled={busy} onClick={() => add(date)}
@@ -33,24 +52,19 @@ export function WeekStrip({ today, week, visible, byId, edit, add, busy }) {
                 {name}<b>{Number(date.slice(-2))}</b><Plus />
               </button>
               <div>
-                {items.map(t => {
-                  const owner = byId.get(t.area_id);
-                  const due = t.due_date === date;
-                  const planned = t.planned_day === date;
-                  return (
-                    <button key={t.id} disabled={busy} onClick={() => edit(t)}
-                      className="day-task" style={{ "--accent": owner.color }}
-                      title={owner.name + " · " + t.title}>
-                      <span>{due ? (planned ? "Plan + due" : "Due") : "Planned"}</span>
-                      {t.completed ? <s>{t.title}</s> : t.title}
-                    </button>
-                  );
-                })}
+                {items.slice(0, 3).map(task => item(task, date))}
+                {items.length > 3 && <button className="day-more" aria-haspopup="dialog"
+                  onClick={event => showAgenda({ day: date, anchor: event.currentTarget })}>
+                  + {items.length - 3} more
+                </button>}
               </div>
             </div>
           );
         })}
       </div>
+      {agenda && <DayAgenda {...agenda} close={() => showAgenda(null)}>
+        {itemsFor(agenda.day).map(task => item(task, agenda.day, agenda.anchor))}
+      </DayAgenda>}
     </section>
   );
 }

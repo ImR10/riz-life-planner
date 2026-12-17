@@ -119,11 +119,18 @@ h2 .streak svg.lucide { width: 15px; height: 15px; color: #d97120; }
 .nutrition .prayer-ring b { font-size: 19cqw; max-width: 75%; text-align: center; }
 .nutrition .target-summary { margin: -12px 0 8px; text-align: center; font-size: 12px; }
 .macro-inputs { display: grid; gap: 10px; grid-template-columns: repeat(3,minmax(0,1fr)); }
-.macros { display: grid; gap: 16px; text-transform: capitalize; }
-.macros div { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; flex-wrap: wrap; border-left: 3px solid #6a90da; padding-left: 9px; }
-.macros div:nth-child(2) { border-color: #d39745; }
-.macros div:last-child { border-color: #9f81da; }
-.macros b { display: block; font-size: 16px; color: var(--ink); margin-top: 4px; text-transform: none; }
+.macros { display: grid; gap: 10px; min-width: 0; padding-block: 6px; }
+.macro-row {
+  --macro-color: #6a90da;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 5px 8px;
+  text-transform: capitalize;
+}
+.macro-row[data-macro="carbs"] { --macro-color: #d39745; }
+.macro-row[data-macro="fat"] { --macro-color: #9f81da; }
+.macro-row b { color: var(--ink); font-size: 14px; text-transform: none; white-space: nowrap; }
+.macro-track { grid-column: 1 / -1; height: 7px; border-radius: 8px; background: var(--line); overflow: hidden; }
+.macro-track > span { display: block; height: 100%; background: var(--macro-color); border-radius: inherit; }
+.macros .macro-scale { font-size: 11px; margin: -4px 0 0; color: var(--muted); text-align: right; }
 .food-actions, .food-entry { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .food-actions button { flex: 1; }
 .nutrition details { margin-top: 14px; }

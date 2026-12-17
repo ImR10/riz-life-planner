@@ -66,7 +66,7 @@ export default function Daily({ today, fitness, onHistory }) {
   );
 }
 
-function Ring({ value, max, description, children }) {
+export function Ring({ value, max, description, children }) {
   const fraction = max ? Math.min(1, value / max) : 0;
   return (
     <div className="prayer-ring" role="img" aria-label={description}>
@@ -78,6 +78,17 @@ function Ring({ value, max, description, children }) {
       <div>{children}</div>
     </div>
   );
+}
+
+export function PrayerChecklist({ day, checks, update, busy, times }) {
+  return <div className="prayer-checklist">{prayers.map((name, i) => {
+    const checked = checks.includes(name);
+    return <label key={name} className="prayer-line">
+      <input type="checkbox" checked={checked} disabled={busy}
+        onChange={() => update(day + "/prayers/" + name + "?done=" + !checked)} />
+      {name}{times && <span>{times[i] || "—"}</span>}
+    </label>;
+  })}</div>;
 }
 
 function Streak({ count, workout = false, title }) {
@@ -157,14 +168,7 @@ export function Prayer({ today, data, update, busy, title = "Prayer" }) {
         {place && schedule?.instants?.length > 0 &&
           <PrayerCountdown key={JSON.stringify(place)} {...{ place, schedule }} />}
         <Ring value={count} max={5} description={count + " of 5 prayers checked"}><b>{count}</b> / 5</Ring>
-        <div className="prayer-checklist">{prayers.map((name, i) => {
-          const checked = data.prayers.includes(name);
-          return <label key={name} className="prayer-line">
-            <input type="checkbox" checked={checked} disabled={busy}
-              onChange={() => update(today + "/prayers/" + name + "?done=" + !checked)} />
-            {name}<span>{schedule?.times[i] || "—"}</span>
-          </label>;
-        })}</div>
+        <PrayerChecklist day={today} checks={data.prayers} update={update} busy={busy} times={schedule?.times ?? []} />
       </div>
       <button className="location" disabled={pending} onClick={() => setEditing(!editing)} aria-expanded={editing}>
         <MapPin />{editing ? "Cancel" : place ? [place.city, place.state].filter(Boolean).join(", ") : "Set city for prayer times"}
@@ -247,6 +251,8 @@ function Nutrition({ today, data, update, busy }) {
   const left = target - calories;
   const unit = !target ? "kcal logged" : left < 0 ? "kcal over" : "kcal left";
   const shown = target ? Math.abs(left) : calories;
+  const grams = macros.map(name => ({ name, value: Number(sum(name).toFixed(1)) }));
+  const macroScale = Math.max(100, Math.ceil(Math.max(...grams.map(({ value }) => value)) / 100) * 100);
 
   async function submit(event) {
     event.preventDefault();
@@ -264,9 +270,17 @@ function Nutrition({ today, data, update, busy }) {
         <Ring value={calories} max={target} description={shown + " " + unit}>
           <b>{shown}</b>{unit}
         </Ring>
-        <div className="macros">{macros.map(name =>
-          <div key={name}>{name}<b>{Number(sum(name).toFixed(1))} g</b></div>
-        )}</div>
+        <div className="macros">
+          {grams.map(({ name, value }) => (
+            <div className="macro-row" data-macro={name} key={name}>
+              <span>{name}</span><b>{value} g</b>
+              <span className="macro-track" aria-hidden="true">
+                <span style={{ width: (100 * value / macroScale) + "%" }} />
+              </span>
+            </div>
+          ))}
+          <p className="macro-scale">0–{macroScale.toLocaleString("en-US")} g scale</p>
+        </div>
       </div>
       {target && <p className="target-summary">{calories} of {target} kcal logged</p>}
       {!mode && <div className="food-actions">

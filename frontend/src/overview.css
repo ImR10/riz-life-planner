@@ -51,7 +51,7 @@
 }
 .agenda .task-row { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 4px; }
 .agenda .task-row input { width: 18px; height: 18px; margin-top: 3px; }
-.agenda .task-row .edit-title {
+.task-row .edit-title {
   display: block;
   height: auto;
   width: 100%;
@@ -89,23 +89,28 @@
 .day-add { display: flex; justify-content: center; gap: 5px; align-items: center; color: var(--muted); }
 .day-add b { font-size: 14px; color: var(--ink); padding: 4px; }
 .day-add svg.lucide { width: 13px; }
-.day-cell[aria-current] b { border-radius: 50%; background: var(--green); color: var(--panel); min-width: 25px; }
+.day-cell[aria-current] .day-add b { border-radius: 50%; background: var(--green); color: var(--panel); min-width: 25px; }
 .day-task {
   display: block;
   place-items: normal;
   text-align: left;
   height: auto;
-  min-height: 44px;
-  padding: 7px;
+  min-height: 58px;
+  padding: 8px;
   margin-bottom: 5px;
   font-weight: 550;
   border-left: 3px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  background: color-mix(in srgb, var(--accent) 22%, var(--panel));
   border-radius: 6px;
   overflow-wrap: anywhere;
 }
-.day-task span { display: block; color: var(--ink); font-size: 11px; font-weight: 400; margin-bottom: 3px; }
-.day-task:hover { background: color-mix(in srgb, var(--accent) 19%, var(--panel)); }
+.day-task span { display: block; color: var(--muted); font-size: 11px; font-weight: 650; margin-bottom: 3px; }
+.day-task-title {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  font-size: 13px; line-height: 1.3; overflow: hidden;
+}
+.day-task:hover { background: color-mix(in srgb, var(--accent) 29%, var(--panel)); }
+.day-cell .day-more { width: 100%; min-height: 44px; padding: 3px; font-size: 12px; color: var(--ink); }
 .filters { gap: 2px; background: var(--bg); padding: 3px; border-radius: 9px; margin: 10px 0; flex-wrap: wrap; }
 .filters button { flex: 1; padding: 0 5px; height: 34px; border: none; background: transparent; color: var(--muted); font-size: 12px; border-radius: 7px; }
 .filters button:hover { color: var(--ink); }

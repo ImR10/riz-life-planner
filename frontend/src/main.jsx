@@ -64,8 +64,25 @@ function App() {
   const [route, setPage] = useState(currentPage);
   const [today, setToday] = useState(() => localDate(new Date()));
   useEffect(() => {
-    const timer = setInterval(() => setToday(localDate(new Date())), 60000);
-    return () => clearInterval(timer);
+    let timer;
+    function syncDay() {
+      clearTimeout(timer);
+      const now = new Date();
+      setToday(localDate(now));
+      const midnight = new Date(now);
+      midnight.setHours(24, 0, 0, 0);
+      timer = setTimeout(syncDay, midnight.getTime() - now.getTime());
+    }
+    syncDay();
+    window.addEventListener("focus", syncDay);
+    window.addEventListener("pageshow", syncDay);
+    document.addEventListener("visibilitychange", syncDay);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", syncDay);
+      window.removeEventListener("pageshow", syncDay);
+      document.removeEventListener("visibilitychange", syncDay);
+    };
   }, []);
   const [dark, setDark] = useState(
     () => localStorage.getItem("theme") === "dark",
