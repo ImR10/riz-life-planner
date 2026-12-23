@@ -133,3 +133,111 @@ by Vite. Keep both terminals open while using the app.
 Press **Ctrl+C** in both terminals. To stop PostgreSQL too, run
 `docker compose stop` from `backend`. Docker keeps your data in the
 `planner_data` volume. Removing that volume deletes your saved data.
+
+## Private Vercel preview
+
+The hosted build serves React and FastAPI from one HTTPS origin. Vite builds the
+browser files into `backend/planner-web/` and the FastAPI entrypoint
+`backend/server.py` serves them alongside `/api/…`. Hosted API responses use
+`Cache-Control: private, no-store`, and hosted FastAPI docs are disabled.
+
+### Prepare a separate Neon database
+
+1. In Neon, create a **separate project** for synthetic preview data. Choose
+   PostgreSQL 17 to match local development and a region near the Vercel
+   function region. Create an empty database named `riz_planner_preview`.
+2. In **Connect**, select that database and turn **Connection pooling** off.
+   Copy the direct TLS connection string for the role that can create and
+   update the schema. Keep the string private.
+3. From the repo root in Git Bash, run the preview migration command below.
+   It reuses the existing migrations and starter-area seed. It prompts for a
+   direct Neon URL, checks the database name, and refuses a local or pooled
+   connection. It leaves `backend/.env` alone.
+
+```bash
+cd backend
+winpty ./.venv/Scripts/python.exe -m app.db --preview --seed
+```
+
+In PowerShell, run `cd backend` and then
+`& "./.venv/Scripts/python.exe" -m app.db --preview --seed`. Use the
+[local first-time setup](#first-time-setup) if the Python environment is
+missing. Paste the URL only at the hidden prompt. If the terminal can't hide
+input, use PowerShell.
+
+4. In Neon **Connect**, turn **Connection pooling** back on and copy the
+   pooled TLS URL for the app. Keep the direct URL for migrations and use the
+   pooled one for FastAPI. [Neon connection pooling](https://neon.com/docs/connect/connection-pooling)
+
+### Configure Vercel
+
+1. After approval to deploy, push the deployment-prep changes to a preview
+   branch on GitHub. In Vercel, select your own account or intended team before
+   choosing **Add New → Project** and importing the repo. Use the **FastAPI**
+   preset and set **Root Directory** to `backend`. In **Build and Deployment**,
+   enable **Include source files outside of the Root Directory** so the build
+   can use `frontend/`. Select **Node.js 22.x**. Python is pinned to 3.14.
+   Use the build command in `backend/vercel.json` and leave **Output Directory**
+   at the framework default.
+2. In **Settings → Deployment Protection**, select **Vercel Authentication**
+   and **All Deployments**. If possible, set that as the team default before
+   importing. Keep public exceptions, shareable access links, and automation
+   bypasses disabled. If import creates an initial deployment before these
+   settings are in place, let it build with no database credentials. Apply and
+   verify protection before adding even the synthetic database connection.
+   **Standard Protection** excludes production domains.
+   [Vercel deployment protection](https://vercel.com/docs/deployment-protection)
+3. In **Settings → Environment Variables**, enable access to **System
+   Environment Variables** so the deployed backend can detect Vercel and skip
+   local dotenv loading. Add the pooled test URL as the **Secret**
+   `DATABASE_URL` for **Preview** only. Leave **Production**
+   `DATABASE_URL` unset. Later, give Production its own database, runtime
+   role, and Production-only secret. Keep `GEMINI_API_KEY`, `GEMINI_MODEL`,
+   and `RIZ_PLANNER_ENABLE_GEMINI` unset for the first deployment. Redeploy the
+   preview after adding its database variable.
+
+### Verify access and sync with fake data
+
+1. In a signed-out private browser, visit `/` and `/api/health` on the
+   Preview URL, the production hostname, and any other assigned aliases. On
+   Preview, also visit `/api/tasks` and `/api/daily/2026-12-23`. These requests
+   should be denied or sent to sign-in without returning planner data. From
+   Git Bash, test the raw API response against each hostname using a URL from
+   the Vercel dashboard.
+
+```bash
+read -rp "Vercel HTTPS origin (no trailing slash): " planner_origin
+curl -i "$planner_origin/"
+curl -i "$planner_origin/api/tasks"
+curl -i -X POST "$planner_origin/api/tasks" -H 'Content-Type: application/json' -d '{}'
+unset planner_origin
+```
+
+   Expect the Vercel authentication response, rather than JSON from FastAPI
+   or the planner page. A `422` from the empty POST means the request reached
+   the API. If any hostname serves the planner or the API while signed out,
+   keep real data off the project. The alternatives are to fix Vercel
+   protection or add app sign-in with server-side authorization on every
+   private FastAPI route.
+2. Sign into the **same Preview URL** on your PC and iPhone with the Vercel
+   account that has project access. On your PC, add a task called
+   **Preview: read sample notes**, then schedule a block and add a fake
+   prayer check-in or nutrition entry. Refresh on your iPhone and verify the
+   records appear. Edit or complete the task on the iPhone, then refresh on
+   the PC to confirm the change persists. Browser preferences such as theme,
+   prayer location, and calendar zoom can be set separately on each device.
+3. While signed in, confirm `/api/tasks` returns the test data with a
+   `Cache-Control` header containing `no-store`, and `/docs`, `/redoc`,
+   and `/openapi.json` each return `404`. AI Summary should report that it
+   is disabled. To enable it later, review which planner fields go to
+   Google, add `GEMINI_API_KEY` as a server-side secret and `GEMINI_MODEL`
+   as configuration, and set `RIZ_PLANNER_ENABLE_GEMINI=1` in the chosen
+   environment. [Gemini data terms](https://ai.google.dev/gemini-api/terms)
+
+Keep using [Start the app](#start-the-app) for local development. The Vite
+proxy still targets local FastAPI and your local `backend/.env` still points
+to your local database. GitHub Actions still uses its disposable PostgreSQL
+service. Before transferring real records, verify signed-out protection on
+every hosted URL, pass the two-device test, back up the local database and
+rehearse restoring it to an empty local database, and get explicit approval
+for the transfer into a separate protected Production database.
