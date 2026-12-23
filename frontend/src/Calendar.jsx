@@ -13,6 +13,7 @@ import { dayMinutes, wallMinute } from "./calendarDragMath";
 import { prayerWeek, readPrayerLocation } from "./prayerSchedule";
 import useCalendarDrag from "./useCalendarDrag";
 import useTaskEditor from "./useTaskEditor";
+import useScrollFade from "./useScrollFade";
 const monthName = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
 const zoomLevels = [75, 100, 125, 150, 175, 200];
 const dragDate = new Intl.DateTimeFormat("en-US", {
@@ -77,8 +78,9 @@ function useCalendarTasks() {
 
 function SchedulePicker({ tasks, byId, close, choose }) {
   const dialog = useRef(null);
+  const scrollRef = useScrollFade(dialog);
   useEffect(() => { dialog.current.showModal(); }, []);
-  return <dialog ref={dialog} aria-labelledby="schedule-picker-heading" onCancel={event => { event.preventDefault(); close(); }}>
+  return <dialog ref={scrollRef} aria-labelledby="schedule-picker-heading" onCancel={event => { event.preventDefault(); close(); }}>
     <form className="task-form" onSubmit={event => {
       event.preventDefault();
       const id = Number(new FormData(event.currentTarget).get("task"));
@@ -104,8 +106,7 @@ function SchedulePicker({ tasks, byId, close, choose }) {
 function CalendarTasks({ active, week, today, schedule, startDrag, inspect, taskList, busy }) {
   const [allOpen, setAllOpen] = useState(false);
   const [picking, setPicking] = useState(false);
-  const [moreBelow, setMoreBelow] = useState(false);
-  const scroll = useRef(null);
+  const scrollRef = useScrollFade();
   const { tasks, scheduled, error, retry } = taskList;
   const byId = new Map(active.map(area => [area.id, area]));
   const end = shift(week, 6);
@@ -113,20 +114,6 @@ function CalendarTasks({ active, week, today, schedule, startDrag, inspect, task
     (allOpen || task.week_start === week || (task.due_date >= week && task.due_date <= end)));
   const unscheduled = items?.filter(task => !scheduled.has(task.id));
   const showList = !error && !!unscheduled?.length;
-
-  function updateFade() {
-    const list = scroll.current;
-    if (list) setMoreBelow(list.scrollTop + list.clientHeight < list.scrollHeight - 1);
-  }
-
-  useEffect(() => {
-    if (!showList) return;
-    const resize = new ResizeObserver(updateFade);
-    resize.observe(scroll.current);
-    resize.observe(scroll.current.firstElementChild);
-    updateFade();
-    return () => resize.disconnect();
-  }, [showList]);
 
   return (
     <section className="calendar-side calendar-tasks">
@@ -146,8 +133,7 @@ function CalendarTasks({ active, week, today, schedule, startDrag, inspect, task
       {error ? <div role="alert" className="calendar-task-error">{error} <button type="button" onClick={retry}>
         Retry</button></div> : !items ? <p role="status">Loading tasks…</p> :
         !showList ? <p>{allOpen ? "No unscheduled open tasks." : "No unscheduled open tasks this week."}</p> :
-        <div className="calendar-task-scroll-wrap" data-more-below={moreBelow || undefined}>
-          <div className="calendar-task-scroll" ref={scroll} tabIndex={0} role="region" aria-label="Unscheduled tasks" onScroll={updateFade}>
+          <div className="calendar-task-scroll" ref={scrollRef} tabIndex={0} role="region" aria-label="Unscheduled tasks">
             <ul className="calendar-task-list">
               {unscheduled.map(task => {
                 const area = byId.get(task.area_id);
@@ -164,8 +150,7 @@ function CalendarTasks({ active, week, today, schedule, startDrag, inspect, task
                 </li>;
               })}
             </ul>
-          </div>
-        </div>}
+          </div>}
       {picking && <SchedulePicker tasks={unscheduled} byId={byId} close={() => setPicking(false)} choose={task => {
         setPicking(false);
         schedule(task);

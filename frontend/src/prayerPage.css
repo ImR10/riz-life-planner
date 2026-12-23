@@ -99,7 +99,6 @@
   overflow-x: auto;
   padding: 4px;
   margin-inline: -4px;
-  scrollbar-width: thin;
 }
 .prayer-grid {
   display: grid;

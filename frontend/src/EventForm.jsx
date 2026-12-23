@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import useScrollFade from "./useScrollFade";
 import { AlignLeft, CalendarDays, X } from "lucide-react";
 import { localDate } from "./dates";
 import { eventRequest } from "./calendarApi";
@@ -30,6 +31,7 @@ function BlockTimeFields({ name, value, change }) {
 
 export default function EventForm({ event, task, day, active, close, changed }) {
   const dialog = useRef(null);
+  const scrollRef = useScrollFade(dialog);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [startValue, setStart] = useState(() => event ? localInput(event.starts_at) : day + "T09:00");
@@ -78,7 +80,7 @@ export default function EventForm({ event, task, day, active, close, changed }) 
   }
 
   return (
-    <dialog className={editingBlock ? "block-editor" : undefined} ref={dialog} aria-labelledby="event-heading" onCancel={e => {
+    <dialog className={editingBlock ? "block-editor" : undefined} ref={scrollRef} aria-labelledby="event-heading" onCancel={e => {
       e.preventDefault();
       if (!busy) close();
     }}>

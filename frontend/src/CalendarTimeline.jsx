@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import useScrollFade from "./useScrollFade";
 import { calendarDateLabel, label, shift } from "./dates";
 import { dayMinutes, wallMinute } from "./calendarDragMath";
 import CalendarBlockDetails from "./CalendarBlockDetails";
@@ -42,6 +43,7 @@ export default function CalendarTimeline({
   week, today, minute, events, deadlines, prayers, byId, tasksById, inspect, inspectTask, prayerVisible, scroller, startDrag, preview, hourWidth,
 }) {
   const [selectedPrayer, selectPrayer] = useState(null);
+  const scrollRef = useScrollFade(scroller);
   const [agenda, showAgenda] = useState(null);
   const selected = prayers.find(prayer => prayer.id === selectedPrayer?.id && selectedPrayer?.week === week);
   const ghost = preview?.range && {
@@ -71,7 +73,7 @@ export default function CalendarTimeline({
   return (
     <section className="calendar-timeline" aria-label="Weekly calendar">
       <div className="calendar-scroll" role="region" aria-label="Scrollable weekly timeline"
-        tabIndex={0} ref={scroller}>
+        tabIndex={0} ref={scrollRef}>
         <div className="calendar-grid">
           <div className="calendar-row calendar-hour-row">
             <span className="calendar-day">Local time</span>

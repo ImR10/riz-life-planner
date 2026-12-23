@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import useScrollFade from "./useScrollFade";
 import {
   ArrowLeft, ChartPie, CheckCircle2, ChevronRight, Circle, ExternalLink, Grid3X3, Minus, Network, Pencil, Plus, Scan, Target, X,
 } from "lucide-react";
@@ -44,6 +45,7 @@ function centerRoadmap(element) {
 
 function RoadmapViewport({ height, children }) {
   const viewport = useRef(null);
+  const viewportRef = useScrollFade(viewport);
   const tree = useRef(null);
   const drag = useRef(null);
   const zoomAnchor = useRef(null);
@@ -150,7 +152,7 @@ function RoadmapViewport({ height, children }) {
       <button type="button" aria-label="Zoom in" disabled={zoom === mapMaxZoom} onClick={() => changeZoom(zoom + 10)}><Plus aria-hidden="true" /></button>
       <button className="cs-map-recenter" type="button" onClick={resetView}><Scan aria-hidden="true" />Recenter</button>
     </div>
-    <div className="cs-map-viewport" ref={viewport} tabIndex={0} role="region" aria-label="NeetCode roadmap map"
+    <div className="cs-map-viewport" ref={viewportRef} tabIndex={0} role="region" aria-label="NeetCode roadmap map"
       style={{ "--map-zoom": zoom / 100 }} onPointerDown={startPan} onPointerMove={pan}
       onAuxClick={event => { if (event.button === 1) event.preventDefault(); }}
       onPointerUp={endPan} onPointerCancel={endPan} onLostPointerCapture={endPan} onClickCapture={suppressDragClick}>
@@ -531,6 +533,7 @@ function isBackdrop(event) {
 
 function TopicPanel({ topic, initialProblem, today, problems, close, update, onAttempt }) {
   const dialog = useRef(null);
+  const scrollRef = useScrollFade(dialog);
   const heading = useRef(null);
   const startedOnBackdrop = useRef(false);
   const [selected, select] = useState(initialProblem);
@@ -544,7 +547,7 @@ function TopicPanel({ topic, initialProblem, today, problems, close, update, onA
     dialog.current.scrollTop = 0;
   }, [selected, activeTopic]);
   return (
-    <dialog className="cs-drawer" ref={dialog} aria-labelledby="cs-heading"
+    <dialog className="cs-drawer" ref={scrollRef} aria-labelledby="cs-heading"
       onClose={close} onCancel={e => { if (busy) e.preventDefault(); }}
       onPointerDown={e => { startedOnBackdrop.current = isBackdrop(e); }}
       onClick={e => {

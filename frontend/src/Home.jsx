@@ -9,6 +9,7 @@ import RegularLandscape from "./RegularLandscape";
 import TaskForm from "./TaskForm";
 import { TaskDetails } from "./ItemPopover";
 import useTaskEditor from "./useTaskEditor";
+import useScrollFade from "./useScrollFade";
 import Daily from "./Daily";
 import Summary from "./Summary";
 import { AreaOverview, PeriodPreview, ActivityGrid, WeekStrip } from "./Overview";
@@ -30,6 +31,11 @@ function BannerClock() {
     return () => clearInterval(timer);
   }, []);
   return <time className="banner-clock" dateTime={now.toISOString()}>{easternTime.format(now)}</time>;
+}
+
+function AgendaCard({ title, children }) {
+  const scrollRef = useScrollFade();
+  return <section ref={scrollRef} aria-label={title} tabIndex={0}>{children}</section>;
 }
 
 export default function Home({ active, area, winter, today }) {
@@ -105,13 +111,14 @@ export default function Home({ active, area, winter, today }) {
   const planned = weekly.filter(t => t.planned_day && t.planned_day !== today)
     .sort((a, b) => a.planned_day.localeCompare(b.planned_day));
   function panel(Symbol, title, items, empty, { deadline = false, hideDueToday = false } = {}) {
+    const Card = area ? "section" : AgendaCard;
     return (
-      <section>
+      <Card title={area ? undefined : title}>
         <h2><Symbol />{title}<span className="count">{items.length}</span>
           {area && deadline && <small>All weeks</small>}
         </h2>
         {items.length ? items.map(t => row(t, deadline, hideDueToday)) : <p className="quiet">{empty}</p>}
-      </section>
+      </Card>
     );
   }
   const done = weekly.filter(t => t.completed).length;

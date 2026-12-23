@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import useScrollFade from "./useScrollFade";
 import { sunday } from "./dates";
 
 function DeleteTaskChoices({ task, count, remove, cancel, busy, error }) {
@@ -27,6 +28,7 @@ function DeleteTaskChoices({ task, count, remove, cancel, busy, error }) {
 
 export default function TaskForm({ task, active, fixed, save, remove, cancel, busy, error, deletion, cancelDeletion }) {
   const dialog = useRef(null);
+  const scrollRef = useScrollFade(dialog);
   const [draft, setDraft] = useState(task);
   const [day, setDay] = useState(task.planned_day ?? task.week_start);
   const [backlog, setBacklog] = useState(!task.planned_day);
@@ -45,7 +47,7 @@ export default function TaskForm({ task, active, fixed, save, remove, cancel, bu
       week_start: sunday(day), planned_day: backlog ? null : day });
   }
   return (
-    <dialog ref={dialog} aria-labelledby="task-heading" onCancel={e => {
+    <dialog ref={scrollRef} aria-labelledby="task-heading" onCancel={e => {
       e.preventDefault();
       if (!busy) (deletion ? cancelDeletion : cancel)();
     }}>

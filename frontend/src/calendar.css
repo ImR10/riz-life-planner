@@ -281,17 +281,7 @@ dialog.item-popover[data-compact] { padding: 12px 14px 14px; }
   font: inherit;
   font-size: 14px;
 }
-.calendar-task-scroll-wrap { position: relative; }
-.calendar-task-scroll { max-height: 550px; overflow-y: auto; scrollbar-width: none; }
-.calendar-task-scroll::-webkit-scrollbar { display: none; }
-.calendar-task-scroll-wrap[data-more-below]::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  height: 22px;
-  background: linear-gradient(transparent, var(--panel));
-  pointer-events: none;
-}
+.calendar-task-scroll { max-height: 550px; overflow-y: auto; }
 .calendar-task-list li { padding: 10px 2px; display: grid; gap: 5px; border-top: 1px solid var(--line); }
 .calendar-task-list li b { overflow-wrap: anywhere; }
 .calendar-task-list .calendar-task-drag {
@@ -305,7 +295,7 @@ dialog.item-popover[data-compact] { padding: 12px 14px 14px; }
 .calendar-task-error button { display: inline-grid; min-height: 32px; padding-inline: 8px; }
 
 .calendar-timeline { min-width: 0; padding: 0; }
-.calendar-scroll { overflow-x: auto; scrollbar-width: thin; container-type: inline-size; }
+.calendar-scroll { overflow-x: auto; container-type: inline-size; }
 .calendar-scroll:focus-visible { outline-offset: -3px; }
 .calendar-grid { width: calc(var(--day-width) + 24 * var(--hour-width)); }
 .calendar-row { display: grid; grid-template-columns: var(--day-width) minmax(0, 1fr); min-height: calc(var(--calendar-row-height) * var(--calendar-scale)); }

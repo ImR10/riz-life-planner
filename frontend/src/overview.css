@@ -39,7 +39,7 @@
   flex-wrap: wrap;
 }
 .overview h2 svg.lucide { width: 18px; height: 18px; }
-.agenda section { min-height: 260px; max-height: 390px; overflow-y: auto; scrollbar-width: thin; }
+.agenda section { min-height: 260px; max-height: 390px; overflow-y: auto; }
 .agenda h2 {
   position: sticky;
   top: 0;

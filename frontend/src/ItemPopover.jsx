@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef } from "react";
+import useScrollFade from "./useScrollFade";
 import { Pencil, X } from "lucide-react";
 import { calendarDateLabel, calendarWeekLabel, label, weekLabel } from "./dates";
 
@@ -10,6 +11,7 @@ function outside(event) {
 
 export default function ItemPopover({ anchor, title, close, area, edit, busy, compact, children }) {
   const dialog = useRef(null);
+  const scrollRef = useScrollFade(dialog);
   const backdropPress = useRef(false);
   useLayoutEffect(() => {
     const node = dialog.current;
@@ -36,7 +38,7 @@ export default function ItemPopover({ anchor, title, close, area, edit, busy, co
     };
   }, [anchor]);
   return (
-    <dialog className="item-popover" ref={dialog} aria-labelledby="item-popover-title"
+    <dialog className="item-popover" ref={scrollRef} aria-labelledby="item-popover-title"
       data-anchored={!!anchor?.isConnected || undefined}
       data-compact={compact || undefined}
       onCancel={event => { event.preventDefault(); if (!busy) close(); }}
