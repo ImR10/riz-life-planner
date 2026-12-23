@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Check, Flame, Dumbbell, MapPin, Salad, Plus, Trash2 } from "lucide-react";
 import { Mosque } from "./AreaIcons";
 import PrayerCountdown from "./PrayerCountdown";
-import { label, weekday } from "./dates";
+import { weekday } from "./dates";
 import { fetchPrayerSchedule, prayerNames as prayers, readPrayerLocation as readLocation } from "./prayerSchedule";
 
 const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -163,7 +163,7 @@ export function Prayer({ today, data, update, busy, title = "Prayer" }) {
   const count = data.prayers.length;
   return (
     <section>
-      <h2><Mosque />{title}<small>{label(today, false)}</small><Streak count={data.prayer_streak} title="Consecutive days with all five prayers checked." /></h2>
+      <h2><Mosque />{title}<Streak count={data.prayer_streak} title="Consecutive days with all five prayers checked." /></h2>
       <div className="prayer-body">
         {place && schedule?.instants?.length > 0 &&
           <PrayerCountdown key={JSON.stringify(place)} {...{ place, schedule }} />}
@@ -208,7 +208,7 @@ function Workout({ today, data, update, busy }) {
   }
   return (
     <section className="workout">
-      <h2><Dumbbell />Workout<small>{label(today, false)}</small><Streak count={data.workout_streak} workout title="Consecutive workouts on your current split. Rest days are skipped." /></h2>
+      <h2><Dumbbell />Workout<Streak count={data.workout_streak} workout title="Consecutive workouts on your current split. Rest days are skipped." /></h2>
       <div className="target">
         <span>{data.workout ? "Completed today" : "Today’s focus"}</span>
         <b>{data.workout || scheduled || (data.split ? "Rest day" : "No split yet")}</b>
@@ -265,7 +265,7 @@ function Nutrition({ today, data, update, busy }) {
 
   return (
     <section className="nutrition">
-      <h2><Salad />Nutrition<small>{label(today, false)}</small><Streak count={data.nutrition_streak} title="Consecutive days with food logged." /></h2>
+      <h2><Salad />Nutrition<Streak count={data.nutrition_streak} title="Consecutive days with food logged." /></h2>
       <div className="nutrition-body">
         <Ring value={calories} max={target} description={shown + " " + unit}>
           <b>{shown}</b>{unit}

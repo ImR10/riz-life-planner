@@ -49,8 +49,7 @@
   backdrop-filter: blur(20px);
   z-index: 1;
 }
-.agenda .task-row { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 4px; }
-.agenda .task-row input { width: 18px; height: 18px; margin-top: 3px; }
+.agenda .task-row input { width: 18px; height: 18px; }
 .task-row .edit-title {
   display: block;
   height: auto;

@@ -35,13 +35,75 @@
 .cs-layout h2 { height: 50px; font-size: 16px; }
 .cs-layout :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .cs-layout .cs-roadmap { padding-bottom: 0; container-type: inline-size; }
+.cs-roadmap-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  border-bottom: 1px solid var(--line);
+  padding: 4px 0;
+}
+.cs-roadmap-header h2 { border: 0; }
+.cs-roadmap-header button {
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.cs-roadmap-header button { margin-inline-start: auto; font-size: 12px; }
+.cs-roadmap-header button svg { width: 15px; height: 15px; }
+.cs-map-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding-block: 6px;
+}
+.cs-map-controls button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  height: 36px;
+  padding-inline: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.cs-map-zoom { min-width: 44px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+.cs-map-controls .cs-map-recenter { display: inline-flex; gap: 6px; margin-inline-start: 6px; }
+.cs-map-controls svg { width: 15px; height: 15px; }
+.cs-map-viewport {
+  margin-inline: -18px;
+  max-height: min(780px, 72svh);
+  overflow: auto;
+  overflow-anchor: none;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+  border-radius: 0 0 12px 12px;
+  background: color-mix(in srgb, var(--accent) 4%, var(--panel));
+  cursor: grab;
+  user-select: none;
+}
+.cs-map-viewport::-webkit-scrollbar { display: none; }
+.cs-map-track {
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  min-width: 112%;
+  padding-inline: clamp(80px, 20cqw, 260px);
+  background: radial-gradient(circle, var(--line) .9px, transparent 1.15px) center /
+    calc(18px * var(--map-zoom)) calc(18px * var(--map-zoom));
+}
+.cs-map-viewport[data-panning], .cs-map-viewport[data-panning] button { cursor: grabbing; }
+.cs-map-viewport:focus-visible { outline-offset: -2px; }
+@media (pointer: coarse) {
+  .cs-map-controls button { min-width: 44px; height: 44px; }
+}
+.cs-topic-picker { display: grid; gap: 7px; margin-top: 12px; }
+.cs-topic-picker button {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 44px; height: auto; padding-block: 8px; text-align: left;
+}
 .cs-tree {
-  --gap: 28px;
-  padding: 22px 12px;
-  margin: 0 -18px;
-  background:
-    radial-gradient(circle, color-mix(in srgb, var(--line) 85%, transparent) 1px, transparent 1.2px) center / 18px 18px,
-    linear-gradient(140deg, color-mix(in srgb, var(--accent) 5%, transparent), transparent 50%, var(--mist));
+  width: calc(100cqw + 36px);
+  zoom: var(--map-zoom);
 }
 .cs-tree button.cs-node {
   width: min(181px, 100% - 10px);
@@ -154,10 +216,6 @@ dialog.cs-drawer {
 .cs-tree {
   position: relative;
   height: var(--tree-height);
-  padding: 0;
-  background:
-    radial-gradient(circle, var(--line) .9px, transparent 1.15px) center / 18px 18px,
-    color-mix(in srgb, var(--accent) 4%, var(--panel));
 }
 .cs-branch { display: contents; }
 .cs-edges {
@@ -193,7 +251,10 @@ dialog.cs-drawer {
 .cs-breakdown span { text-align: right; color: var(--muted); }
 .cs-breakdown progress { display: block; width: 100%; height: 6px; accent-color: currentColor; }
 .cs-trend { border-top: 1px solid var(--line); margin: 14px 0 8px; }
-.cs-trend h3 { font-size: 13px; margin-bottom: 4px; }
+.cs-trend-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-block: 10px 4px; }
+.cs-trend h3 { font-size: 13px; margin: 0; }
+.cs-trend-heading .filters { margin: 0; }
+.cs-trend-heading .filters button { padding-inline: 10px; }
 .cs-trend svg { display: block; width: 100%; }
 .cs-trend line { stroke: var(--line); }
 .cs-trend text { fill: var(--muted); font: 10px "Inter Variable", sans-serif; }
@@ -246,6 +307,7 @@ dialog.cs-drawer {
   background: var(--panel); color: var(--ink); font: inherit; font-size: 16px;
 }
 .cs-field input::placeholder { color: var(--muted); opacity: 1; }
+.cs-field-hint { display: block; margin-top: 4px; font-size: 12px; }
 .cs-entry-notes summary { cursor: pointer; color: var(--green); width: fit-content; padding-block: 12px; }
 .cs-save-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; }
 .cs-save-error { color: color-mix(in srgb, #dc4b63 52%, var(--ink)); }
@@ -255,7 +317,7 @@ dialog.cs-drawer {
 .cs-entry[data-saved] { background: var(--mist); }
 .cs-entry-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 65px 94px 80px;
+  grid-template-columns: minmax(0, 1fr) 65px 94px 116px;
   align-items: center;
   padding-inline: 8px;
   gap: 12px;
@@ -266,6 +328,15 @@ dialog.cs-drawer {
 .cs-entry-status time span { color: var(--muted); font-size: 12px; font-weight: 450; }
 .cs-entry-status > span { display: block; margin-top: 4px; font-size: 13px; }
 .cs-entry-duration { white-space: nowrap; }
+.cs-entry-actions { display: flex; align-items: center; gap: 4px; }
+.cs-entry-actions button {
+  display: inline-grid; place-items: center;
+  width: 34px; height: 34px; padding: 0; flex: none;
+  color: var(--muted); background: transparent; border-color: transparent;
+}
+.cs-entry-actions button:hover { color: var(--ink); border-color: var(--line); }
+.cs-entry-actions svg { width: 15px; height: 15px; }
+.cs-entry .cs-compose { margin: 12px 0 0; }
 .cs-confidence {
   display: inline-flex; gap: 6px; align-items: center;
   font-size: 12px; font-weight: 650; color: var(--ink);
@@ -285,12 +356,14 @@ dialog.cs-drawer {
 .cs-entry [data-outcome="solution"] { color: color-mix(in srgb, #887ccd 60%, var(--ink)); }
 .cs-entry [data-outcome="unsolved"] { color: color-mix(in srgb, #e54c65 55%, var(--ink)); }
 .cs-entry-notes { margin-inline: 8px; }
-.cs-entry-notes p { color: var(--ink); margin-block: 0 8px; }
+.cs-entry-notes p { color: var(--ink); margin-block: 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 560px) {
   .cs-entry-row { grid-template-columns: auto auto minmax(0, 1fr); justify-items: start; gap: 8px 14px; }
   .cs-entry-status { grid-column: 1 / -1; }
   .cs-entry-labels { display: none; }
   .cs-attempt-pair { grid-auto-flow: row; }
+  .cs-entry-actions button { width: 44px; height: 44px; }
+  .cs-entry-duration { white-space: normal; }
 }
 @container (max-width: 670px) {
   .cs-tree {

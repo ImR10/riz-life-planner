@@ -39,6 +39,36 @@ function currentPage() {
   return location.hash.slice(1) || "home";
 }
 
+const snowflakes = Array.from({ length: 42 }, (_, i) => {
+  const soft = i >= 36;
+  const clusterOffset = i % 12 - 3;
+  const clustered = !soft && clusterOffset >= 0 && clusterOffset < 3;
+  // Nearby flakes share a path so each loose group stays together as it falls.
+  const path = clustered ? i - clusterOffset : i;
+  const far = !soft && path % 2 === 0;
+  const fallTime = (soft ? 40 : far ? 26 : 17) + (path * 7 % 6);
+  const swayTime = (soft ? 8 : far ? 5.5 : 4.5) + (path * 3 % 7) / 2;
+  const left = (path * 37 % 101) + "%";
+  const style = {
+    left: clustered ? "calc(" + left + " + " + [0, 9, 17][clusterOffset] + "px)" : left,
+    "--flake-offset-y": clustered ? [0, -12, -4][clusterOffset] + "px" : undefined,
+    "--flake-size": (soft ? 14 + i * 3 % 13 : (far ? 1.5 : 2.5) + (i * 3 % 5) / 3) + "px",
+    "--flake-drift": (soft ? 12 : far ? 10 : 18) + "px",
+    "--flake-sway": (soft ? 6 : far ? 5 : 8) + "px",
+    "--flake-fall-time": fallTime + "s",
+    "--flake-fall-delay": -(path * 23 % 89 / 89) * fallTime + "s",
+    "--flake-sway-time": swayTime + "s",
+    "--flake-sway-delay": -(path * 13 % 67 / 67) * swayTime * 2 + "s",
+  };
+  return { soft, style };
+});
+
+function Snowfall() {
+  return <div className="winter-snowfall" aria-hidden="true">
+    {snowflakes.map(({ soft, style }, i) => <span key={i} className={soft ? "snowfall-soft" : undefined} style={style} />)}
+  </div>;
+}
+
 function Connection() {
   const [status, setStatus] = useState("Checking");
   useEffect(() => {
@@ -132,6 +162,7 @@ function App() {
   }, [page, rows, route]);
   return (
     <>
+      {winter && <Snowfall />}
       <header>
         <div className="bar">
           <strong>

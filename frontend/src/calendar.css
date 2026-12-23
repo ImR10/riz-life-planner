@@ -157,6 +157,13 @@ dialog.item-popover {
 .item-popover dt { font-size: 12px; color: var(--muted); font-weight: 650; }
 .item-popover dd { margin: 4px 0 0; line-height: 1.5; white-space: pre-wrap; }
 .item-popover dd + dt { margin-top: 12px; }
+dialog.item-popover[data-compact] { padding: 12px 14px 14px; }
+.item-popover[data-compact] .item-popover-tools { position: absolute; top: 8px; right: 8px; margin: 0; }
+.item-popover[data-compact] h2 { font-size: 18px; margin: 0; padding: 8px 46px 8px 0; }
+.item-popover[data-compact] dl { margin-top: 6px; padding-top: 8px; }
+@media (min-width: 641px) {
+  dialog.item-popover[data-compact] { width: fit-content; min-width: 215px; max-width: 285px; }
+}
 .item-completion { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 10px; }
 .item-completion input { width: 18px; height: 18px; accent-color: var(--green); }
 .item-day-list { display: grid; gap: 7px; margin-top: 14px; }

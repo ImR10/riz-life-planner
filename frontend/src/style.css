@@ -53,6 +53,56 @@
   --distant: #204861;
   --woods: #0c3242;
 }
+
+.winter-snowfall {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+  color: #6795b6;
+}
+[data-theme="dark"] .winter-snowfall { color: #eefaff; }
+.winter-snowfall span {
+  position: absolute;
+  z-index: 1;
+  top: calc(-8px + var(--flake-offset-y, 0px));
+  width: var(--flake-size);
+  height: var(--flake-size);
+  border-radius: 50%;
+  background: currentColor;
+  opacity: .36;
+  animation:
+    winter-fall var(--flake-fall-time) linear var(--flake-fall-delay) infinite,
+    winter-sway var(--flake-sway-time) ease-in-out var(--flake-sway-delay) infinite alternate;
+}
+.winter-snowfall span:nth-child(4n) {
+  opacity: .23;
+  box-shadow: 0 0 5px currentColor;
+}
+.winter-snowfall span.snowfall-soft {
+  z-index: 0;
+  top: calc(0px - var(--flake-size));
+  background: radial-gradient(circle, currentColor 0%, transparent 72%);
+  opacity: .19;
+  box-shadow: none;
+}
+@keyframes winter-fall {
+  from { transform: translate(0, 0); }
+  to { transform: translate(var(--flake-drift), calc(100vh + 30px)); }
+}
+@keyframes winter-sway {
+  from { translate: calc(-1 * var(--flake-sway)) 0; }
+  to { translate: var(--flake-sway) 0; }
+}
+@media (max-width: 640px) {
+  .winter-snowfall span:not(.snowfall-soft):nth-child(n+21),
+  .winter-snowfall .snowfall-soft:nth-last-child(-n+3) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .winter-snowfall { display: none; }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -442,9 +492,9 @@ nav a span { overflow: hidden; text-overflow: ellipsis; }
 .task-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .task-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   padding: 10px 0;
   overflow-wrap: anywhere;
 }
@@ -454,10 +504,10 @@ nav a span { overflow: hidden; text-overflow: ellipsis; }
 .task-row input:checked + div b { text-decoration: line-through; color: var(--muted); }
 .task-meta, .quiet, .task-row details { color: var(--muted); }
 .task-meta { font-size: 12px; margin-top: 6px; }
-.task-meta a { color: var(--ink); min-width: 0; }
-.task-meta a::before {
-  content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--accent);
-  flex: none; outline: 1px solid var(--line);
+.task-row-content {
+  border-inline-start: 5px solid var(--accent);
+  border-radius: 3px;
+  padding-inline-start: 8px;
 }
 .task-meta span { font-weight: 600; }
 .task-row details { margin-top: 8px; white-space: pre-wrap; }

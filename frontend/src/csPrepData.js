@@ -45,19 +45,54 @@ export function topicRows(problems) {
 }
 
 export function practiceWeeks(today, practice) {
-  const counts = new Map(practice.map(({day, count}) => [day, count]));
+  const counts = new Map(practice.map(entry => [entry.day, entry]));
   const start = shift(sunday(today), -19 * 7);
   return Array.from({ length: 20 }, (_, w) => Array.from({ length: 7 }, (_, d) => {
     const day = shift(start, w * 7 + d);
-    return { day, count: counts.get(day) ?? 0 };
+    return counts.get(day) ?? { day, count: 0, problem_count: 0 };
   }));
 }
 
+export function practiceTrend(today, practice, period) {
+  const monthly = period === "month";
+  const monthStart = day => day.slice(0, 7) + "-01";
+  const counts = new Map();
+  for (const { day, count } of practice) {
+    if (day > today) continue;
+    const start = monthly ? monthStart(day) : sunday(day);
+    counts.set(start, (counts.get(start) ?? 0) + count);
+  }
+
+  if (monthly) {
+    const currentMonth = new Date(monthStart(today));
+    return Array.from({ length: 12 }, (_, i) => {
+      const month = new Date(currentMonth);
+      month.setUTCMonth(month.getUTCMonth() + i - 11);
+      const start = month.toISOString().slice(0, 10);
+      return { start, count: counts.get(start) ?? 0 };
+    });
+  }
+
+  const currentWeek = sunday(today);
+  return Array.from({ length: 20 }, (_, i) => {
+    const start = shift(currentWeek, (i - 19) * 7);
+    return { start, count: counts.get(start) ?? 0 };
+  });
+}
+
 export function parseDuration(value) {
-  if (!value.trim()) return null;
-  const parts = value.trim().match(/^(?:(\d+)\s*h\s*)?(?:(\d+)\s*m\s*)?(?:(\d+)\s*s)?$/i);
-  if (!parts || !parts.slice(1).some(Boolean)) return NaN;
-  const seconds = Number(parts[1] ?? 0) * 3600 + Number(parts[2] ?? 0) * 60 + Number(parts[3] ?? 0);
+  const text = value.trim();
+  if (!text) return null;
+  let seconds;
+  if (/^\d+$/.test(text)) {
+    seconds = Number(text) * 60;
+  } else if (/^\d+(?::[0-5]\d){1,2}$/.test(text)) {
+    seconds = text.split(":").reduce((total, part) => total * 60 + Number(part), 0);
+  } else {
+    const parts = text.match(/^(?:(\d+)\s*h\s*)?(?:(\d+)\s*m\s*)?(?:(\d+)\s*s)?$/i);
+    if (!parts || !parts.slice(1).some(Boolean)) return NaN;
+    seconds = Number(parts[1] ?? 0) * 3600 + Number(parts[2] ?? 0) * 60 + Number(parts[3] ?? 0);
+  }
   return seconds >= 1 && seconds <= 86400 ? seconds : NaN;
 }
 

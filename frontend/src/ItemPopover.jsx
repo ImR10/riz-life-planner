@@ -8,7 +8,7 @@ function outside(event) {
   return event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom;
 }
 
-export default function ItemPopover({ anchor, title, close, area, edit, busy, children }) {
+export default function ItemPopover({ anchor, title, close, area, edit, busy, compact, children }) {
   const dialog = useRef(null);
   const backdropPress = useRef(false);
   useLayoutEffect(() => {
@@ -38,6 +38,7 @@ export default function ItemPopover({ anchor, title, close, area, edit, busy, ch
   return (
     <dialog className="item-popover" ref={dialog} aria-labelledby="item-popover-title"
       data-anchored={!!anchor?.isConnected || undefined}
+      data-compact={compact || undefined}
       onCancel={event => { event.preventDefault(); if (!busy) close(); }}
       onPointerDown={event => { backdropPress.current = outside(event); }}
       onClick={event => { if (!busy && backdropPress.current && outside(event)) close(); backdropPress.current = false; }}>

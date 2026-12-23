@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { completedCount, formatAttemptDate, formatDuration, parseDuration, practiceWeeks, suggestedProblem, topicRows } from "../src/csPrepData.js";
+import { completedCount, formatAttemptDate, formatDuration, parseDuration, practiceTrend, practiceWeeks, suggestedProblem, topicRows } from "../src/csPrepData.js";
 
-test("topic and overall completion use manual status independently of attempts", () => {
+test("topic and overall completion use the saved status", () => {
   const problems = [
     {topic: "Arrays and Hashing", completed: false, last_attempted: "2026-12-10"},
     {topic: "Arrays and Hashing", completed: true, last_attempted: null},
@@ -14,21 +14,45 @@ test("topic and overall completion use manual status independently of attempts",
   assert.equal(completedCount(problems), 2);
 });
 
-test("the practice grid starts each week on Sunday and keeps repeated attempts on the same day", () => {
+test("the Sunday-start practice grid keeps distinct problem counts separate from total attempts", () => {
   const weeks = practiceWeeks("2026-12-15", [
-    {day: "2026-12-12", count: 1},
-    {day: "2026-12-13", count: 3},
+    {day: "2026-12-12", count: 1, problem_count: 1},
+    {day: "2026-12-13", count: 3, problem_count: 1},
   ]);
-  assert.deepEqual(weeks.at(-2)[6], {day: "2026-12-12", count: 1});
-  assert.deepEqual(weeks.at(-1)[0], {day: "2026-12-13", count: 3});
-  assert.deepEqual(weeks.at(-1)[1], {day: "2026-12-14", count: 0});
+  assert.deepEqual(weeks.at(-2)[6], {day: "2026-12-12", count: 1, problem_count: 1});
+  assert.deepEqual(weeks.at(-1)[0], {day: "2026-12-13", count: 3, problem_count: 1});
+  assert.deepEqual(weeks.at(-1)[1], {day: "2026-12-14", count: 0, problem_count: 0});
+});
+
+test("practice trends group attempts by Sunday or calendar month across a year boundary", () => {
+  const today = "2027-01-03";
+  const practice = [
+    {day: "2026-12-27", count: 2},
+    {day: "2026-12-31", count: 1},
+    {day: "2027-01-02", count: 4},
+    {day: today, count: 3},
+    {day: "2027-01-04", count: 10},
+  ];
+  const weekly = practiceTrend(today, practice, "week");
+  const monthly = practiceTrend(today, practice, "month");
+  assert.equal(weekly.length, 20);
+  assert.equal(monthly.length, 12);
+  assert.deepEqual(weekly.slice(-3), [
+    {start: "2026-12-20", count: 0}, {start: "2026-12-27", count: 7}, {start: today, count: 3},
+  ]);
+  assert.deepEqual(monthly.slice(-3), [
+    {start: "2026-11-01", count: 0}, {start: "2026-12-01", count: 3}, {start: "2027-01-01", count: 7},
+  ]);
 });
 
 test("attempt durations retain seconds and support sessions over an hour", () => {
   assert.equal(parseDuration("1m 29s"), 89);
   assert.equal(parseDuration("1h 12m 04s"), 4324);
   assert.equal(parseDuration(""), null);
-  assert.ok(Number.isNaN(parseDuration("75")));
+  assert.equal(parseDuration("75"), 4500);
+  assert.equal(parseDuration("1:29"), 89);
+  assert.equal(parseDuration("1:12:04"), 4324);
+  assert.ok(Number.isNaN(parseDuration("12:60")));
   assert.ok(Number.isNaN(parseDuration("25h")));
   assert.equal(formatDuration({duration_seconds: 4324}), "1h 12m 4s");
   assert.equal(formatDuration({minutes: 9}), "9 min");

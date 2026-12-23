@@ -7,7 +7,7 @@ const when = new Intl.DateTimeFormat("en-US", {
 
 export default function CalendarBlockDetails({ block, area, task, close, edit, anchor, prayer = false }) {
   return (
-    <ItemPopover {...{ area, close, edit, anchor }} title={block.title}>
+    <ItemPopover {...{ area, close, edit, anchor }} title={block.title} compact={prayer}>
       <dl>
         <dt>{prayer ? "Prayer time" : "Scheduled time"}</dt>
         <dd>{prayer ? <time dateTime={block.starts_at}>{when.format(new Date(block.starts_at))}</time> :

@@ -12,7 +12,7 @@ import useTaskEditor from "./useTaskEditor";
 import Daily from "./Daily";
 import Summary from "./Summary";
 import { AreaOverview, PeriodPreview, ActivityGrid, WeekStrip } from "./Overview";
-import { heading, label, sunday, shift, weekLabel } from "./dates";
+import { heading, label, relativeDay, sunday, shift, weekLabel } from "./dates";
 import { taskRequest as api } from "./taskApi";
 
 const easternTime = new Intl.DateTimeFormat("en-US", {
@@ -77,31 +77,24 @@ export default function Home({ active, area, winter, today }) {
       notes: "", due_date: null, completed: false });
   }
 
-  function shortDate(day) {
-    if (day === today) return "today";
-    if (day === shift(today, 1)) return "tomorrow";
-    return label(day, day.slice(0, 4) !== today.slice(0, 4));
-  }
-
   function row(t, deadline) {
     const owner = byId.get(t.area_id);
+    const showPlanned = t.planned_day && (deadline || t.planned_day !== today);
     return (
       <div key={t.id} className="task-row" style={{ "--accent": owner.color }}>
         <input type="checkbox" checked={t.completed} disabled={busy}
           aria-label={(t.completed ? "Reopen " : "Complete ") + t.title}
           onChange={() => change({ ...t, completed: !t.completed })} />
-        <div>
-          {deadline && <time dateTime={t.due_date} title={label(t.due_date)}>Due {shortDate(t.due_date)}</time>}
+        <div className="task-row-content">
+          {deadline && <time dateTime={t.due_date} title={label(t.due_date)}>Due {relativeDay(t.due_date, today)}</time>}
           <button className="edit-title" aria-label={"View " + t.title} aria-haspopup="dialog"
-            disabled={busy} onClick={event => inspect(t, event.currentTarget)}>{t.title}</button>
-          <div className="task-meta">
-            <a href={"#" + owner.slug}>{owner.name}</a>
-            {t.planned_day && (deadline || t.planned_day !== today) &&
-              <span title={label(t.planned_day)}>Planned {shortDate(t.planned_day)}</span>}
+            title={owner.name} disabled={busy} onClick={event => inspect(t, event.currentTarget)}>{t.title}</button>
+          {(deadline || showPlanned || t.due_date) && <div className="task-meta">
+            {showPlanned && <span title={label(t.planned_day)}>Planned {relativeDay(t.planned_day, today)}</span>}
             {deadline && !t.planned_day && <span>Backlog · {weekLabel(t.week_start)}</span>}
             {!deadline && t.due_date &&
-              <span className="due-label" title={label(t.due_date)}>Due {shortDate(t.due_date)}</span>}
-          </div>
+              <span className="due-label" title={label(t.due_date)}>Due {relativeDay(t.due_date, today)}</span>}
+          </div>}
           {t.notes && <details><summary>Notes</summary>{t.notes}</details>}
         </div>
       </div>

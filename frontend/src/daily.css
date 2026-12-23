@@ -87,6 +87,7 @@
   letter-spacing: 0;
 }
 h2 .streak svg.lucide { width: 15px; height: 15px; color: #d97120; }
+:is(.daily, .split-page) h2 .streak { margin-inline-start: auto; }
 .daily h2 { flex-wrap: wrap; height: auto; min-height: 52px; gap: 7px; }
 .prayer-line {
   display: flex;
