@@ -1,8 +1,9 @@
 import json
-from datetime import date
+from datetime import date, datetime, time, timezone
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import urlopen
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
@@ -19,7 +20,7 @@ class Location(BaseModel):
 
 
 @router.post("/api/prayer-times/{day}")
-def prayer_times(day: date, place: Location):
+def prayer_times(day: date, place: Location, include_instants: bool = False):
     stamp = day.strftime("%d-%m-%Y")
     city = place.model_dump(exclude_defaults=True)
     address = ", ".join(filter(None, (place.city, place.state, place.country)))
@@ -41,16 +42,24 @@ def prayer_times(day: date, place: Location):
             if data["date"]["gregorian"]["date"] != stamp:
                 raise ValueError("Mismatched date")
             times = [data["timings"][name][:5] for name in PRAYERS]
-            for time in times:
-                hour, minute = map(int, time.split(":"))
+            for value in times:
+                hour, minute = map(int, value.split(":"))
                 if not (0 <= hour <= 23 and 0 <= minute <= 59):
                     raise ValueError("Invalid time")
-            return {"times": times, "timezone": data["meta"]["timezone"]}
+            zone = data["meta"]["timezone"]
+            result = {"times": times, "timezone": zone}
+            if include_instants:
+                local_zone = ZoneInfo(zone)
+                result["instants"] = [
+                    datetime.combine(day, time.fromisoformat(value), local_zone).astimezone(timezone.utc)
+                    for value in times
+                ]
+            return result
         except HTTPError as exc:
             if exc.code not in (400, 404, 422):
                 unavailable = True
-        except (OSError, ValueError, TypeError, KeyError):
+        except (OSError, ValueError, TypeError, KeyError, ZoneInfoNotFoundError):
             unavailable = True
     if unavailable:
-        raise HTTPException(503, "Could not reach AlAdhan or verify today's times. Try again shortly.")
+        raise HTTPException(503, "Could not reach AlAdhan or verify the prayer times. Try again shortly.")
     raise HTTPException(422, "City not found. Check the spelling and include the state or region.")

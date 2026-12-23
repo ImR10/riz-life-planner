@@ -53,6 +53,56 @@
   --distant: #204861;
   --woods: #0c3242;
 }
+
+.winter-snowfall {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+  color: #6795b6;
+}
+[data-theme="dark"] .winter-snowfall { color: #eefaff; }
+.winter-snowfall span {
+  position: absolute;
+  z-index: 1;
+  top: calc(-8px + var(--flake-offset-y, 0px));
+  width: var(--flake-size);
+  height: var(--flake-size);
+  border-radius: 50%;
+  background: currentColor;
+  opacity: .36;
+  animation:
+    winter-fall var(--flake-fall-time) linear var(--flake-fall-delay) infinite,
+    winter-sway var(--flake-sway-time) ease-in-out var(--flake-sway-delay) infinite alternate;
+}
+.winter-snowfall span:nth-child(4n) {
+  opacity: .23;
+  box-shadow: 0 0 5px currentColor;
+}
+.winter-snowfall span.snowfall-soft {
+  z-index: 0;
+  top: calc(0px - var(--flake-size));
+  background: radial-gradient(circle, currentColor 0%, transparent 72%);
+  opacity: .19;
+  box-shadow: none;
+}
+@keyframes winter-fall {
+  from { transform: translate(0, 0); }
+  to { transform: translate(var(--flake-drift), calc(100vh + 30px)); }
+}
+@keyframes winter-sway {
+  from { translate: calc(-1 * var(--flake-sway)) 0; }
+  to { translate: var(--flake-sway) 0; }
+}
+@media (max-width: 640px) {
+  .winter-snowfall span:not(.snowfall-soft):nth-child(n+21),
+  .winter-snowfall .snowfall-soft:nth-last-child(-n+3) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .winter-snowfall { display: none; }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -156,6 +206,44 @@ nav a[aria-current] {
   font-weight: 700;
 }
 nav a:focus-visible { outline-offset: -3px; }
+.area-tab { position: relative; flex: none; }
+.area-tab a { padding-inline-end: 30px; }
+.area-tab .tab-grip {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 27px;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.area-tab .tab-grip:hover, .area-tab .tab-grip:focus-visible { color: var(--green); }
+.area-tab .tab-grip:focus-visible { outline-offset: -3px; }
+.area-tab .tab-grip svg { width: 15px; height: 15px; color: inherit; }
+.area-tab[data-dragging] a { opacity: .55; }
+.area-tab[data-dragging] .tab-grip { cursor: grabbing; }
+.area-tab[data-drop]::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 3px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--green);
+  pointer-events: none;
+}
+.area-tab[data-drop="before"]::after { left: 0; }
+.area-tab[data-drop="after"]::after { right: 0; }
+.tab-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
 .badge { color: color-mix(in srgb, var(--accent) 70%, var(--ink)); }
 button:hover, .areas a:hover { background: var(--bg); }
 small {
@@ -404,9 +492,9 @@ nav a span { overflow: hidden; text-overflow: ellipsis; }
 .task-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .task-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   padding: 10px 0;
   overflow-wrap: anywhere;
 }
@@ -414,12 +502,12 @@ nav a span { overflow: hidden; text-overflow: ellipsis; }
 .task-row button { padding: 0; width: 40px; border-color: transparent; color: var(--muted); }
 .task-row input { width: 21px; height: 21px; accent-color: var(--green); cursor: pointer; }
 .task-row input:checked + div b { text-decoration: line-through; color: var(--muted); }
-.task-meta, .quiet, .task-form span, .task-row details { color: var(--muted); }
+.task-meta, .quiet, .task-row details { color: var(--muted); }
 .task-meta { font-size: 12px; margin-top: 6px; }
-.task-meta a { color: var(--ink); min-width: 0; }
-.task-meta a::before {
-  content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--accent);
-  flex: none; outline: 1px solid var(--line);
+.task-row-content {
+  border-inline-start: 5px solid var(--accent);
+  border-radius: 3px;
+  padding-inline-start: 8px;
 }
 .task-meta span { font-weight: 600; }
 .task-row details { margin-top: 8px; white-space: pre-wrap; }
@@ -437,7 +525,6 @@ dialog::backdrop { background: #08172270; }
 .task-form, .task-form label { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 .task-form { padding: 0 22px 22px; }
 .task-form label { gap: 5px; font-weight: 600; }
-.task-form span { font-size: 12px; margin-top: -7px; }
 .task-form input, .task-form select, .task-form textarea {
   background: var(--bg);
   color: var(--ink);

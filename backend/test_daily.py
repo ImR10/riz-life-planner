@@ -2,7 +2,7 @@ import unittest
 import json
 from io import BytesIO
 from unittest.mock import patch
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
 
@@ -47,6 +47,23 @@ class DailyTests(unittest.TestCase):
                                     json={"city": "London", "country": "UK"})
         self.assertEqual(response.json()["times"], ["05:30"] * 5)
         self.assertIn("timingsByAddress", fetch.call_args.args[0])
+
+    @patch("app.prayer_times.urlopen")
+    def test_calendar_prayer_instants_use_location_timezone(self, fetch):
+        payload = {"data": {
+            "date": {"gregorian": {"date": "14-12-2026"}},
+            "timings": dict(zip(PRAYERS, ("06:22", "12:33", "15:13", "17:31", "18:45"))),
+            "meta": {"timezone": "America/New_York"},
+        }}
+        fetch.return_value = BytesIO(json.dumps(payload).encode())
+        result = self.client.post("/api/prayer-times/2026-12-14?include_instants=true",
+                                  json={"city": "Acworth", "state": "GA", "country": "US"})
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual([datetime.fromisoformat(value) for value in result.json()["instants"]], [
+            datetime(2026, 12, 14, hour, minute, tzinfo=timezone.utc)
+            for hour, minute in ((11, 22), (17, 33), (20, 13), (22, 31), (23, 45))
+        ])
+        self.assertIn("method=2", fetch.call_args.args[0])
 
     def test_history_groups_checkins_by_day(self):
         base = "/api/daily/2026-12-13/prayers/"

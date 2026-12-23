@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -35,12 +36,20 @@ def require_area(db, area_id):
 
 
 def require_task(db, task_id):
-    if not db.execute(
-        """SELECT t.id FROM tasks t JOIN areas a ON a.id=t.area_id
+    row = db.execute(
+        """SELECT t.id, t.area_id, t.completed FROM tasks t JOIN areas a ON a.id=t.area_id
            WHERE t.id=%s AND NOT a.archived FOR UPDATE OF t FOR SHARE OF a""",
         (task_id,),
-    ).fetchone():
+    ).fetchone()
+    if not row:
         raise HTTPException(404, "Task missing or area archived. Refresh the page.")
+    return row
+
+
+def linked_block_count(db, task_id):
+    return db.execute(
+        "SELECT count(*) AS count FROM calendar_events WHERE task_id=%s", (task_id,),
+    ).fetchone()["count"]
 
 
 @router.get("")
@@ -79,8 +88,28 @@ def edit(task_id: int, task: Task):
         ).fetchone()
 
 
-@router.delete("/{task_id}", status_code=204)
-def delete(task_id: int):
+@router.get("/{task_id}/linked-blocks")
+def task_linked_blocks(task_id: int):
     with connect() as db:
         require_task(db, task_id)
+        return {"count": linked_block_count(db, task_id)}
+
+
+@router.delete("/{task_id}", status_code=204)
+def delete(task_id: int, blocks: Literal["keep", "delete"] | None = None):
+    with connect() as db:
+        # Scheduling takes this same task lock, so it can't add a block
+        # between the count or block handling and the task deletion.
+        require_task(db, task_id)
+        if blocks == "keep":
+            db.execute("UPDATE calendar_events SET task_id=NULL WHERE task_id=%s", (task_id,))
+        elif blocks == "delete":
+            db.execute("DELETE FROM calendar_events WHERE task_id=%s", (task_id,))
+        else:
+            count = linked_block_count(db, task_id)
+            if count:
+                raise HTTPException(409, {
+                    "message": "Choose what to do with the linked calendar blocks.",
+                    "linked_blocks": count,
+                })
         db.execute("DELETE FROM tasks WHERE id=%s", (task_id,))

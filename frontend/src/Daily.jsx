@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { Check, Flame, Dumbbell, MapPin, Salad, Plus, Trash2 } from "lucide-react";
 import { Mosque } from "./AreaIcons";
-import { label, weekday } from "./dates";
+import PrayerCountdown from "./PrayerCountdown";
+import { weekday } from "./dates";
+import { fetchPrayerSchedule, prayerNames as prayers, readPrayerLocation as readLocation } from "./prayerSchedule";
 
-const prayers = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
 const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const macros = ["protein", "carbs", "fat"];
 
@@ -19,7 +20,10 @@ async function request(path, method = "GET", body) {
   if (response.status !== 204) return response.json();
 }
 
-export default function Daily({ today, fitness, onHistory }) {
+// If the user changes tabs mid-save, the next view must read after the write.
+let pendingWrite;
+
+export function useDaily(today, onHistory) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -27,7 +31,10 @@ export default function Daily({ today, fitness, onHistory }) {
     setBusy(true);
     setError("");
     try {
-      if (path) await request(path, method, body);
+      if (path) {
+        pendingWrite = request(path, method, body).finally(() => { pendingWrite = null; });
+      }
+      if (pendingWrite) await pendingWrite;
       const next = await request(today);
       setData(next);
       onHistory?.(next.history);
@@ -42,6 +49,11 @@ export default function Daily({ today, fitness, onHistory }) {
     }
   }
   useEffect(() => { update(); }, [today]);
+  return { data, update, busy, error };
+}
+
+export default function Daily({ today, fitness, onHistory }) {
+  const { data, update, busy, error } = useDaily(today, onHistory);
   if (error) return <section role="alert">Daily log unavailable. {error} <button onClick={() => update()}>Reload</button></section>;
   if (!data) return <section role="status">Loading daily log…</section>;
   const props = { today, data, update, busy };
@@ -54,12 +66,7 @@ export default function Daily({ today, fitness, onHistory }) {
   );
 }
 
-function readLocation() {
-  try { return JSON.parse(localStorage.getItem("prayerLocation")); }
-  catch { return null; }
-}
-
-function Ring({ value, max, description, children }) {
+export function Ring({ value, max, description, children }) {
   const fraction = max ? Math.min(1, value / max) : 0;
   return (
     <div className="prayer-ring" role="img" aria-label={description}>
@@ -73,6 +80,17 @@ function Ring({ value, max, description, children }) {
   );
 }
 
+export function PrayerChecklist({ day, checks, update, busy, times }) {
+  return <div className="prayer-checklist">{prayers.map((name, i) => {
+    const checked = checks.includes(name);
+    return <label key={name} className="prayer-line">
+      <input type="checkbox" checked={checked} disabled={busy}
+        onChange={() => update(day + "/prayers/" + name + "?done=" + !checked)} />
+      {name}{times && <span>{times[i] || "—"}</span>}
+    </label>;
+  })}</div>;
+}
+
 function Streak({ count, workout = false, title }) {
   const unit = workout ? "workout" : "day";
   return (
@@ -83,14 +101,11 @@ function Streak({ count, workout = false, title }) {
 }
 
 async function lookup(place, today, signal) {
-  const response = await fetch("/api/prayer-times/" + today, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(place), signal,
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail :
-    "Check the city and country and confirm the planner backend is running.");
+  const data = await fetchPrayerSchedule(place, today, signal, true);
   return {
+    day: today,
+    timezone: data.timezone,
+    instants: data.instants,
     times: data.times.map(time => {
       const [h, m] = time.split(":");
       return (Number(h) % 12 || 12) + ":" + m + (Number(h) >= 12 ? " PM" : " AM");
@@ -100,7 +115,7 @@ async function lookup(place, today, signal) {
 
 const defaultCity = { city: "Acworth", state: "GA", country: "US" };
 
-function Prayer({ today, data, update, busy }) {
+export function Prayer({ today, data, update, busy, title = "Prayer" }) {
   const [place, setPlace] = useState(readLocation);
   const [schedule, setSchedule] = useState(null);
   const [message, setMessage] = useState("");
@@ -148,17 +163,12 @@ function Prayer({ today, data, update, busy }) {
   const count = data.prayers.length;
   return (
     <section>
-      <h2><Mosque />Prayer<small>{label(today, false)}</small><Streak count={data.prayer_streak} title="Consecutive days with all five prayers checked." /></h2>
+      <h2><Mosque />{title}<Streak count={data.prayer_streak} title="Consecutive days with all five prayers checked." /></h2>
       <div className="prayer-body">
+        {place && schedule?.instants?.length > 0 &&
+          <PrayerCountdown key={JSON.stringify(place)} {...{ place, schedule }} />}
         <Ring value={count} max={5} description={count + " of 5 prayers checked"}><b>{count}</b> / 5</Ring>
-        <div>{prayers.map((name, i) => {
-          const checked = data.prayers.includes(name);
-          return <label key={name} className="prayer-line">
-            <input type="checkbox" checked={checked} disabled={busy}
-              onChange={() => update(today + "/prayers/" + name + "?done=" + !checked)} />
-            {name}<span>{schedule?.times[i] || "—"}</span>
-          </label>;
-        })}</div>
+        <PrayerChecklist day={today} checks={data.prayers} update={update} busy={busy} times={schedule?.times ?? []} />
       </div>
       <button className="location" disabled={pending} onClick={() => setEditing(!editing)} aria-expanded={editing}>
         <MapPin />{editing ? "Cancel" : place ? [place.city, place.state].filter(Boolean).join(", ") : "Set city for prayer times"}
@@ -198,7 +208,7 @@ function Workout({ today, data, update, busy }) {
   }
   return (
     <section className="workout">
-      <h2><Dumbbell />Workout<small>{label(today, false)}</small><Streak count={data.workout_streak} workout title="Consecutive workouts on your current split. Rest days are skipped." /></h2>
+      <h2><Dumbbell />Workout<Streak count={data.workout_streak} workout title="Consecutive workouts on your current split. Rest days are skipped." /></h2>
       <div className="target">
         <span>{data.workout ? "Completed today" : "Today’s focus"}</span>
         <b>{data.workout || scheduled || (data.split ? "Rest day" : "No split yet")}</b>
@@ -241,6 +251,8 @@ function Nutrition({ today, data, update, busy }) {
   const left = target - calories;
   const unit = !target ? "kcal logged" : left < 0 ? "kcal over" : "kcal left";
   const shown = target ? Math.abs(left) : calories;
+  const grams = macros.map(name => ({ name, value: Number(sum(name).toFixed(1)) }));
+  const macroScale = Math.max(100, Math.ceil(Math.max(...grams.map(({ value }) => value)) / 100) * 100);
 
   async function submit(event) {
     event.preventDefault();
@@ -253,14 +265,22 @@ function Nutrition({ today, data, update, busy }) {
 
   return (
     <section className="nutrition">
-      <h2><Salad />Nutrition<small>{label(today, false)}</small><Streak count={data.nutrition_streak} title="Consecutive days with food logged." /></h2>
+      <h2><Salad />Nutrition<Streak count={data.nutrition_streak} title="Consecutive days with food logged." /></h2>
       <div className="nutrition-body">
         <Ring value={calories} max={target} description={shown + " " + unit}>
           <b>{shown}</b>{unit}
         </Ring>
-        <div className="macros">{macros.map(name =>
-          <div key={name}>{name}<b>{Number(sum(name).toFixed(1))} g</b></div>
-        )}</div>
+        <div className="macros">
+          {grams.map(({ name, value }) => (
+            <div className="macro-row" data-macro={name} key={name}>
+              <span>{name}</span><b>{value} g</b>
+              <span className="macro-track" aria-hidden="true">
+                <span style={{ width: (100 * value / macroScale) + "%" }} />
+              </span>
+            </div>
+          ))}
+          <p className="macro-scale">0–{macroScale.toLocaleString("en-US")} g scale</p>
+        </div>
       </div>
       {target && <p className="target-summary">{calories} of {target} kcal logged</p>}
       {!mode && <div className="food-actions">

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Snowflake, Flame, ChevronRight, Grid3X3, Layers, Plus, CalendarDays } from "lucide-react";
 import { label, sunday, shift, weekLabel } from "./dates";
-import { areas } from "./areas";
+import { DayAgenda } from "./ItemPopover";
 
 export function PeriodPreview({ today, winter }) {
   const start = "2026-12-13";
@@ -19,40 +19,32 @@ export function PeriodPreview({ today, winter }) {
   );
 }
 
-const metrics = {
-  rivet: ["milestones", "1100"],
-  dorm: ["milestones", "11100"],
-  cs: ["practice days", "12456"],
-  fitness: ["workouts", "1246"],
-  prayer: ["check-ins", "123567"],
-};
-
-function SampleMetric({ area }) {
-  const key = area.starter_key;
-  if (!key || areas[key]?.name !== area.name || !metrics[key]) return <small>No project data</small>;
-  const [unit, pattern] = metrics[key];
-  const project = unit === "milestones";
-  const marks = project ? [...pattern].map(v => v === "1")
-    : Array.from({ length: 7 }, (_, i) => pattern.includes(i + 1));
-  return (
-    <div className="metric">
-      <div className={project ? "marks milestones" : "marks"} aria-hidden="true">
-        {marks.map((filled, i) => <i className={filled ? "filled" : ""} key={i} />)}
-      </div>
-      <span>{marks.filter(Boolean).length}{project && " of " + marks.length} {unit}{!project && " / wk"}</span>
-      <span className="sample-tag">Sample</span>
-    </div>
-  );
-}
-
-export function WeekStrip({ today, week, visible, byId, edit, add, busy }) {
+export function WeekStrip({ today, week, visible, byId, inspect, add, busy }) {
+  const [agenda, showAgenda] = useState(null);
+  const itemsFor = date => visible.filter(task => task.planned_day === date || task.due_date === date);
+  function item(task, date, origin) {
+    const owner = byId.get(task.area_id);
+    const due = task.due_date === date;
+    const planned = task.planned_day === date;
+    return (
+      <button key={task.id} disabled={busy} aria-haspopup="dialog"
+        onClick={event => {
+          if (origin) showAgenda(null);
+          inspect(task, origin ?? event.currentTarget);
+        }}
+        className="day-task" style={{ "--accent": owner.color }} title={owner.name + " · " + task.title}>
+        <span>{due ? (planned ? "Planned + due" : "Due") : "Planned"}</span>
+        <b className="day-task-title">{task.completed ? <s>{task.title}</s> : task.title}</b>
+      </button>
+    );
+  }
   return (
     <section className="glance">
       <h2><CalendarDays />Week at a glance<small>{weekLabel(week)}</small></h2>
       <div className="day-grid">
         {days.map((name, i) => {
           const date = shift(week, i);
-          const items = visible.filter(t => t.planned_day === date || t.due_date === date);
+          const items = itemsFor(date);
           return (
             <div key={date} className="day-cell" aria-current={today === date ? "date" : undefined}>
               <button className="day-add" disabled={busy} onClick={() => add(date)}
@@ -60,24 +52,19 @@ export function WeekStrip({ today, week, visible, byId, edit, add, busy }) {
                 {name}<b>{Number(date.slice(-2))}</b><Plus />
               </button>
               <div>
-                {items.map(t => {
-                  const owner = byId.get(t.area_id);
-                  const due = t.due_date === date;
-                  const planned = t.planned_day === date;
-                  return (
-                    <button key={t.id} disabled={busy} onClick={() => edit(t)}
-                      className="day-task" style={{ "--accent": owner.color }}
-                      title={owner.name + " · " + t.title}>
-                      <span>{due ? (planned ? "Plan + due" : "Due") : "Planned"}</span>
-                      {t.completed ? <s>{t.title}</s> : t.title}
-                    </button>
-                  );
-                })}
+                {items.slice(0, 3).map(task => item(task, date))}
+                {items.length > 3 && <button className="day-more" aria-haspopup="dialog"
+                  onClick={event => showAgenda({ day: date, anchor: event.currentTarget })}>
+                  + {items.length - 3} more
+                </button>}
               </div>
             </div>
           );
         })}
       </div>
+      {agenda && <DayAgenda {...agenda} close={() => showAgenda(null)}>
+        {itemsFor(agenda.day).map(task => item(task, agenda.day, agenda.anchor))}
+      </DayAgenda>}
     </section>
   );
 }
@@ -89,10 +76,9 @@ export function AreaOverview({ active, visible, weekly, today, week }) {
   const scoped = range === "Day" ? visible.filter(t => t.planned_day === today)
     : range === "Month" ? inMonth : weekly;
   const captions = {
-    Day: "Planned today · " + label(today, false),
-    Week: "Weekly tasks · " + weekLabel(week),
-    Month: "Planned in " + new Date(anchor + "T12:00:00").toLocaleDateString("en-US", { month: "long", year: "numeric" }),
-    Project: "Illustrative milestones and tracking",
+    Day: label(today, false),
+    Week: weekLabel(week),
+    Month: new Date(anchor + "T12:00:00").toLocaleDateString("en-US", { month: "long", year: "numeric" }),
   };
   return (
     <section className="focus">
@@ -109,10 +95,9 @@ export function AreaOverview({ active, visible, weekly, today, week }) {
         return (
           <a className="focus-row" key={area.id} href={"#" + area.slug} style={{ "--accent": area.color }}>
             <Icon /><b>{area.name}</b>
-            {range !== "Project" && <small>{items.length ? done + " / " + items.length + " done" : "No tasks"}</small>}
+            <small>{items.length ? done + " / " + items.length + " done" : "No tasks"}</small>
             <ChevronRight />
-            {range === "Project" ? <SampleMetric area={area} /> :
-              <span className="meter" aria-hidden="true"><i style={{ width: (items.length ? done / items.length * 100 : 0) + "%" }} /></span>}
+            <span className="meter" aria-hidden="true"><i style={{ width: (items.length ? done / items.length * 100 : 0) + "%" }} /></span>
           </a>
         );
       })}

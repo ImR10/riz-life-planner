@@ -46,13 +46,18 @@
   border-radius: 8px;
 }
 :is(.daily,.split-page) p { font-size: 13px; color: var(--muted); margin: 0; line-height: 1.5; }
+.prayer-body .prayer-countdown { grid-area: 1 / 1; margin-bottom: 8px; text-align: center; }
+.prayer-countdown span { color: var(--green); font-weight: 700; font-variant-numeric: tabular-nums; }
+.prayer-countdown strong { display: inline; color: var(--ink); font-size: inherit; letter-spacing: normal; }
 .prayer-body {
   display: grid;
   grid-template-columns: minmax(85px, 1fr) minmax(158px, 1.3fr);
   align-items: center;
-  gap: 6%;
+  column-gap: 6%;
   padding: 10px 0;
 }
+.prayer-body > .prayer-ring { grid-area: 2 / 1; justify-self: center; width: 100%; }
+.prayer-checklist { grid-area: 2 / 2; justify-self: center; width: 100%; max-width: 220px; }
 .prayer-ring { position: relative; max-width: 150px; }
 .prayer-ring svg { display: block; transform: rotate(-90deg); }
 .prayer-ring circle { fill: none; stroke: var(--line); stroke-width: 12; }
@@ -82,6 +87,7 @@
   letter-spacing: 0;
 }
 h2 .streak svg.lucide { width: 15px; height: 15px; color: #d97120; }
+:is(.daily, .split-page) h2 .streak { margin-inline-start: auto; }
 .daily h2 { flex-wrap: wrap; height: auto; min-height: 52px; gap: 7px; }
 .prayer-line {
   display: flex;
@@ -114,11 +120,18 @@ h2 .streak svg.lucide { width: 15px; height: 15px; color: #d97120; }
 .nutrition .prayer-ring b { font-size: 19cqw; max-width: 75%; text-align: center; }
 .nutrition .target-summary { margin: -12px 0 8px; text-align: center; font-size: 12px; }
 .macro-inputs { display: grid; gap: 10px; grid-template-columns: repeat(3,minmax(0,1fr)); }
-.macros { display: grid; gap: 16px; text-transform: capitalize; }
-.macros div { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; flex-wrap: wrap; border-left: 3px solid #6a90da; padding-left: 9px; }
-.macros div:nth-child(2) { border-color: #d39745; }
-.macros div:last-child { border-color: #9f81da; }
-.macros b { display: block; font-size: 16px; color: var(--ink); margin-top: 4px; text-transform: none; }
+.macros { display: grid; gap: 10px; min-width: 0; padding-block: 6px; }
+.macro-row {
+  --macro-color: #6a90da;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 5px 8px;
+  text-transform: capitalize;
+}
+.macro-row[data-macro="carbs"] { --macro-color: #d39745; }
+.macro-row[data-macro="fat"] { --macro-color: #9f81da; }
+.macro-row b { color: var(--ink); font-size: 14px; text-transform: none; white-space: nowrap; }
+.macro-track { grid-column: 1 / -1; height: 7px; border-radius: 8px; background: var(--line); overflow: hidden; }
+.macro-track > span { display: block; height: 100%; background: var(--macro-color); border-radius: inherit; }
+.macros .macro-scale { font-size: 11px; margin: -4px 0 0; color: var(--muted); text-align: right; }
 .food-actions, .food-entry { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .food-actions button { flex: 1; }
 .nutrition details { margin-top: 14px; }
@@ -131,7 +144,7 @@ h2 .streak svg.lucide { width: 15px; height: 15px; color: #d97120; }
 @media (max-width: 760px) {
   .daily { grid-template-columns: minmax(0,1fr); }
   .daily section { min-height: 0; padding-inline: 14px; }
-  .prayer-body { gap: 10px; }
+  .prayer-body { column-gap: 10px; }
   .prayer-line { min-height: 42px; }
   .food-actions button { padding: 0 5px; }
 }

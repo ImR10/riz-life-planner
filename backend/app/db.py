@@ -12,7 +12,7 @@ load_dotenv(ROOT / ".env")
 STARTERS = [
     ("rivet", "Rivet", "#3565d6"),
     ("dorm", "dormOS", "#8152cb"),
-    ("cs", "CS Prep", "#0a7998"),
+    ("cs", "CS Stuff", "#0a7998"),
     ("fitness", "Activity", "#bc541d"),
     ("prayer", "Prayer", "#a36a08"),
 ]
