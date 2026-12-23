@@ -1,0 +1,9 @@
+.env*
+**/.env*
+*.dump
+*.backup
+*.pgdump
+*.bak
+*.pem
+*.key
+planner-web/

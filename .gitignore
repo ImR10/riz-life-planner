@@ -1,8 +1,14 @@
 node_modules/
 dist/
+planner-web/
+.vercel/
 .venv/
 __pycache__/
 .env*
 !.env.example
 *.pem
 *.key
+*.dump
+*.backup
+*.pgdump
+*.bak
