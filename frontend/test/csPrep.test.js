@@ -59,17 +59,15 @@ test("attempt durations retain seconds and support sessions over an hour", () =>
   assert.equal(formatDuration({}), null);
 });
 
-test("daily suggestions rotate and prefer unfinished problems", () => {
+test("suggestions advance through incomplete problems in catalog order", () => {
   const done = { number: 1, completed: true };
-  const first = { number: 2, completed: false };
-  const second = { number: 3, completed: false };
+  const first = { number: 3, completed: false };
+  const second = { number: 2, completed: false };
   const catalog = [done, first, second];
-  const today = suggestedProblem(catalog, "2026-12-16");
-  assert.ok(today === first || today === second);
-  assert.equal(suggestedProblem(catalog, "2026-12-16"), today);
-  assert.notEqual(suggestedProblem(catalog, "2026-12-17"), today);
-  assert.equal(suggestedProblem([done], "2026-12-16"), done);
-  assert.equal(suggestedProblem([], "2026-12-16"), null);
+  assert.equal(suggestedProblem(catalog), first);
+  assert.equal(suggestedProblem([done, {...first, completed: true}, second]), second);
+  assert.equal(suggestedProblem([done]), null);
+  assert.equal(suggestedProblem([]), null);
 });
 
 test("attempt dates use short dates and Sunday-based relative weeks", () => {

@@ -23,10 +23,11 @@ Already set up? Jump to [Start the app](#start-the-app).
 
 ## CS Stuff and Prayer
 
-**CS Stuff** opens on **Tasks**. Under **NeetCode 150**, open the daily
-suggestion or use **Quick log attempt** to choose a topic and problem.
-Logging an attempt marks the problem complete. You can still change that
-status manually and edit saved notes. The grid counts attempts over 20 weeks.
+**CS Stuff** opens on **Tasks**. Under **NeetCode 150**, the suggestion is
+the first incomplete problem in catalog order. Use **Quick log attempt**
+to choose any topic and problem. Logging an attempt marks the problem complete.
+You can change that status manually and edit saved attempts. The practice grid
+counts distinct problems each day over 20 weeks. Spaced repetition is planned.
 
 The catalog covers 150 problems across 18 topics. The tracker supplied 149
 names. Comparing them with [NeetCode's index](https://github.com/neetcode-gh/leetcode/blob/main/.problemSiteData.json)

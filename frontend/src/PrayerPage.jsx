@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import useScrollFade from "./useScrollFade";
 import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, Grid3X3 } from "lucide-react";
 import { Prayer, PrayerChecklist, Ring, useDaily } from "./Daily";
 import { heading, label, shift, weekLabel } from "./dates";
@@ -58,6 +59,7 @@ function CheckInGrid({ period, scope, today, selected, select, editDay, records 
   const week = scope === "Week";
   const { days, offset } = period;
   const scroll = useRef(null);
+  const scrollRef = useScrollFade(scroll);
   useEffect(() => {
     if (!year) return;
     const container = scroll.current;
@@ -84,7 +86,7 @@ function CheckInGrid({ period, scope, today, selected, select, editDay, records 
   }
 
   return (
-    <div className="prayer-scroll" ref={scroll}>
+    <div className="prayer-scroll" ref={scrollRef}>
       <div className={"prayer-grid prayer-" + scope.toLowerCase()} role="group"
         aria-label="Prayer check-ins by date" style={{ "--weeks": Math.ceil((offset + days.length) / 7) }}>
         {week && <div className="prayer-week-labels" aria-hidden="true">

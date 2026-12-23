@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from "react";
-import { Flag, Link2 } from "lucide-react";
-import { label, shift } from "./dates";
+import React, { useState } from "react";
+import useScrollFade from "./useScrollFade";
+import { calendarDateLabel, label, shift } from "./dates";
 import { dayMinutes, wallMinute } from "./calendarDragMath";
 import CalendarBlockDetails from "./CalendarBlockDetails";
 import { DayAgenda } from "./ItemPopover";
@@ -40,14 +40,11 @@ function position(from, to, minimum = 0) {
 }
 
 export default function CalendarTimeline({
-  week, today, minute, events, deadlines, prayers, byId, inspect, inspectTask, prayerVisible, scroller, startDrag, preview, hourWidth,
+  week, today, minute, events, deadlines, prayers, byId, tasksById, inspect, inspectTask, prayerVisible, scroller, startDrag, preview, hourWidth,
 }) {
   const [selectedPrayer, selectPrayer] = useState(null);
+  const scrollRef = useScrollFade(scroller);
   const [agenda, showAgenda] = useState(null);
-  useEffect(() => {
-    const track = scroller.current.querySelector(".calendar-hours");
-    scroller.current.scrollLeft = track.offsetWidth * 7 / hours.length;
-  }, []);
   const selected = prayers.find(prayer => prayer.id === selectedPrayer?.id && selectedPrayer?.week === week);
   const ghost = preview?.range && {
     starts_at: preview.range.start, ends_at: preview.range.end,
@@ -56,7 +53,11 @@ export default function CalendarTimeline({
   const agendaDay = agenda?.week === week ? agenda.day : null;
   const agendaEvents = agendaDay ? daySegments(events, agendaDay) : [];
   const agendaPrayers = agendaDay ? daySegments(prayers, agendaDay) : [];
-  const dueOn = date => deadlines.filter(task => task.due_date === date);
+  function dueOn(date, segments) {
+    const timedTasks = new Set(segments.map(({item}) => item.task_id));
+    return deadlines.filter(task => task.due_date === date && !timedTasks.has(task.id));
+  }
+  const agendaDue = agendaDay ? dueOn(agendaDay, agendaEvents) : [];
   const openDay = (day, anchor) => showAgenda({ day, anchor, week });
 
   function dueButton(task, origin) {
@@ -66,13 +67,13 @@ export default function CalendarTimeline({
       onClick={event => {
         if (origin) showAgenda(null);
         inspectTask(task, origin ?? event.currentTarget);
-      }}><Flag aria-hidden="true" /><b>{task.completed ? <s>{task.title}</s> : task.title}</b></button>;
+      }}><b>{task.completed ? <s>{task.title}</s> : task.title}</b></button>;
   }
 
   return (
     <section className="calendar-timeline" aria-label="Weekly calendar">
       <div className="calendar-scroll" role="region" aria-label="Scrollable weekly timeline"
-        aria-describedby="calendar-scroll-help" tabIndex={0} ref={scroller}>
+        tabIndex={0} ref={scrollRef}>
         <div className="calendar-grid">
           <div className="calendar-row calendar-hour-row">
             <span className="calendar-day">Local time</span>
@@ -85,7 +86,7 @@ export default function CalendarTimeline({
             const isToday = today === date;
             const { blocks, lanes } = packEvents(daySegments(events, date), minEventMinutes);
             const markers = daySegments(prayers, date);
-            const due = dueOn(date);
+            const due = dueOn(date, blocks);
             return (
               <div className="calendar-row" key={date} data-today={isToday || undefined}>
                 <button type="button" className="calendar-day" aria-current={isToday ? "date" : undefined}
@@ -111,17 +112,21 @@ export default function CalendarTimeline({
                     {blocks.map(({ item, from, to, lane, hasStart, hasEnd }) => {
                       const times = eventTime(item);
                       const width = (to - from) * hourWidth / 60;
+                      const dueDate = tasksById.get(item.task_id)?.due_date;
+                      const urgency = dueDate === today ? "today" : dueDate > today ? "upcoming" : undefined;
                       const details = item.title + " · " + byId.get(item.area_id).name + " · " + times +
                         (item.task_id ? " · Linked task block" : "") +
+                        (dueDate ? " · Due " + calendarDateLabel(dueDate, today) : "") +
                         (!hasStart || !hasEnd ? " · Continues across midnight" : "");
                       return <button type="button" className="calendar-block" key={item.id} title={details}
                         aria-label={"View " + details} aria-haspopup="dialog"
                         onClick={event => inspect(item, event.currentTarget)}
+                        data-deadline={urgency}
                         data-size={width < 52 ? "marker" : width < 105 ? "compact" : "full"}
                         data-drag-source={preview && preview.operation !== "task" && preview.item.id === item.id || undefined}
                         onPointerDown={event => startDrag(event, event.target.dataset.resize ?? "move", item)}
                         style={{ ...position(from, to, minEventMinutes), "--lane": lane, "--block-color": byId.get(item.area_id).color }}>
-                        <b className="calendar-block-title">{item.task_id && width >= 105 && <Link2 aria-hidden="true" />}{item.title}</b>
+                        <b className="calendar-block-title">{item.title}</b>
                         {width >= 75 && <span className="calendar-block-time">{times}</span>}
                         {hasStart && <span className="calendar-resize" data-resize="start" aria-hidden="true" />}
                         {hasEnd && <span className="calendar-resize" data-resize="end" aria-hidden="true" />}
@@ -147,10 +152,9 @@ export default function CalendarTimeline({
           })}
         </div>
       </div>
-      <p className="calendar-footnote" id="calendar-scroll-help">Scroll for more hours. Select a day for its full agenda or an item for details.</p>
       {selected && <CalendarBlockDetails block={selected} anchor={selectedPrayer.anchor} prayer close={() => selectPrayer(null)} />}
       {agendaDay && <DayAgenda day={agendaDay} anchor={agenda.anchor} close={() => showAgenda(null)}>
-        {dueOn(agendaDay).length > 0 && <div><h3>Due</h3>{dueOn(agendaDay).map(task => dueButton(task, agenda.anchor))}</div>}
+        {agendaDue.length > 0 && <div><h3>Due</h3>{agendaDue.map(task => dueButton(task, agenda.anchor))}</div>}
         <div>
           <h3>Scheduled</h3>
           {agendaEvents.map(({ item }) => <button key={item.id} type="button"

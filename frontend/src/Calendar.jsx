@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, GripVertical, Layers, ListTodo, Minus, Plus } from "lucide-react";
-import { label, localDate, shift, sunday, weekday, weekLabel } from "./dates";
+import { CalendarDays, ChevronLeft, ChevronRight, Layers, ListTodo, Minus, Plus } from "lucide-react";
+import { calendarDateLabel, calendarWeekLabel, label, localDate, shift, sunday, weekday, weekLabel } from "./dates";
 import { taskRequest } from "./taskApi";
 
 import CalendarTimeline, { weekdays } from "./CalendarTimeline";
@@ -9,14 +9,25 @@ import EventForm from "./EventForm";
 import TaskForm from "./TaskForm";
 import { TaskDetails } from "./ItemPopover";
 import { eventRequest } from "./calendarApi";
+import { dayMinutes, wallMinute } from "./calendarDragMath";
 import { prayerWeek, readPrayerLocation } from "./prayerSchedule";
 import useCalendarDrag from "./useCalendarDrag";
 import useTaskEditor from "./useTaskEditor";
+import useScrollFade from "./useScrollFade";
 const monthName = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
 const zoomLevels = [75, 100, 125, 150, 175, 200];
 const dragDate = new Intl.DateTimeFormat("en-US", {
   weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
 });
+
+function timelineCenter(board) {
+  return (board.clientWidth - board.querySelector(".calendar-day").offsetWidth) / 2;
+}
+
+function showCurrentTime(board, now) {
+  const width = board.querySelector(".calendar-hours").getBoundingClientRect().width;
+  board.scrollLeft = width * wallMinute(now) / dayMinutes - timelineCenter(board);
+}
 
 function MiniMonth({ anchor, today, week, select }) {
   const first = anchor.slice(0, 8) + "01";
@@ -44,30 +55,73 @@ function MiniMonth({ anchor, today, week, select }) {
 
 function useCalendarTasks() {
   const [tasks, setTasks] = useState(null);
+  const [scheduled, setScheduled] = useState(new Set());
   const [error, setError] = useState("");
   const [attempt, retry] = useState(0);
   useEffect(() => {
     let ignore = false;
-    taskRequest("GET").then(items => {
-      if (!ignore) setTasks(items);
+    taskRequest("GET", undefined, undefined, "?include_scheduling=true").then(items => {
+      if (ignore) return;
+      setScheduled(new Set(items.filter(task => task.has_calendar_block).map(task => task.id)));
+      setTasks(items.map(({has_calendar_block, ...task}) => task));
     }).catch(() => {
       if (!ignore) setError("Could not load tasks.");
     });
     return () => { ignore = true; };
   }, [attempt]);
-  return { tasks, setTasks, error, retry() { setError(""); retry(value => value + 1); } };
+  return {
+    tasks, setTasks, scheduled, error,
+    markScheduled(id) { setScheduled(ids => new Set(ids).add(id)); },
+    retry() { setError(""); retry(value => value + 1); },
+  };
 }
 
-function CalendarTasks({ active, week, schedule, startDrag, inspect, taskList }) {
+function SchedulePicker({ tasks, byId, close, choose }) {
+  const dialog = useRef(null);
+  const scrollRef = useScrollFade(dialog);
+  useEffect(() => { dialog.current.showModal(); }, []);
+  return <dialog ref={scrollRef} aria-labelledby="schedule-picker-heading" onCancel={event => { event.preventDefault(); close(); }}>
+    <form className="task-form" onSubmit={event => {
+      event.preventDefault();
+      const id = Number(new FormData(event.currentTarget).get("task"));
+      const task = tasks.find(item => item.id === id);
+      if (task) choose(task);
+    }}>
+      <h2 id="schedule-picker-heading">Choose a task to schedule</h2>
+      <div className="event-calendar-field">
+        <label htmlFor="calendar-schedule-task">Task</label>
+        <select id="calendar-schedule-task" name="task" defaultValue="" required autoFocus>
+          <option value="" disabled>Select a task</option>
+          {tasks.map(task => <option key={task.id} value={task.id}>
+            {task.title} · {byId.get(task.area_id).name}
+          </option>)}
+        </select>
+      </div>
+      <div className="task-actions"><button type="button" onClick={close}>Cancel</button>
+        <button className="primary">Continue</button></div>
+    </form>
+  </dialog>;
+}
+
+function CalendarTasks({ active, week, today, schedule, startDrag, inspect, taskList, busy }) {
   const [allOpen, setAllOpen] = useState(false);
-  const { tasks, error, retry } = taskList;
+  const [picking, setPicking] = useState(false);
+  const scrollRef = useScrollFade();
+  const { tasks, scheduled, error, retry } = taskList;
   const byId = new Map(active.map(area => [area.id, area]));
   const end = shift(week, 6);
   const items = tasks?.filter(task => !task.completed && byId.has(task.area_id) &&
     (allOpen || task.week_start === week || (task.due_date >= week && task.due_date <= end)));
+  const unscheduled = items?.filter(task => !scheduled.has(task.id));
+  const showList = !error && !!unscheduled?.length;
+
   return (
     <section className="calendar-side calendar-tasks">
-      <h2><ListTodo aria-hidden="true" />Tasks</h2>
+      <div className="calendar-task-heading">
+        <h2><ListTodo aria-hidden="true" />Tasks</h2>
+        <button type="button" className="calendar-schedule" aria-haspopup="dialog"
+          disabled={!showList || busy} onClick={() => setPicking(true)}>Schedule</button>
+      </div>
       <div className="calendar-task-filter">
         <label htmlFor="calendar-task-scope">Show</label>
         <select id="calendar-task-scope" value={allOpen ? "all" : "week"}
@@ -78,25 +132,29 @@ function CalendarTasks({ active, week, schedule, startDrag, inspect, taskList })
       </div>
       {error ? <div role="alert" className="calendar-task-error">{error} <button type="button" onClick={retry}>
         Retry</button></div> : !items ? <p role="status">Loading tasks…</p> :
-        !items.length ? <p>{allOpen ? "No open tasks." : "No open tasks scheduled or due this week."}</p> :
-        <ul className="calendar-task-list">
-          {items.map(task => {
-            const area = byId.get(task.area_id);
-            return <li key={task.id}>
-              <button type="button" className="calendar-task-drag" aria-haspopup="dialog"
-                title="View details or drag to schedule"
-                onPointerDown={event => startDrag(event, "task", task)}
-                onClick={event => inspect(task, event.currentTarget)}>
-                <GripVertical aria-hidden="true" /><b>{task.title}</b>
-              </button>
-              <a href={"#" + area.slug} className="calendar-area-label" style={{ "--area-color": area.color }}>{area.name}</a>
-              <span>{task.planned_day ? "Planned " + label(task.planned_day, false) : "Backlog · " + weekLabel(task.week_start)}</span>
-              {task.due_date && <span>Due {label(task.due_date, false)}</span>}
-              <button type="button" className="calendar-schedule" aria-label={"Schedule " + task.title}
-                onClick={() => schedule(task)}>Schedule</button>
-            </li>;
-          })}
-        </ul>}
+        !showList ? <p>{allOpen ? "No unscheduled open tasks." : "No unscheduled open tasks this week."}</p> :
+          <div className="calendar-task-scroll" ref={scrollRef} tabIndex={0} role="region" aria-label="Unscheduled tasks">
+            <ul className="calendar-task-list">
+              {unscheduled.map(task => {
+                const area = byId.get(task.area_id);
+                return <li key={task.id}>
+                  <button type="button" className="calendar-task-drag" aria-haspopup="dialog"
+                    title="View details or drag to schedule"
+                    onPointerDown={event => startDrag(event, "task", task)}
+                    onClick={event => inspect(task, event.currentTarget)}>
+                    <b>{task.title}</b>
+                  </button>
+                  <a href={"#" + area.slug} className="calendar-area-label" style={{ "--area-color": area.color }}>{area.name}</a>
+                  {!task.planned_day && <span>{calendarWeekLabel(task.week_start, today)} (Backlog)</span>}
+                  {task.due_date && <span>Due {calendarDateLabel(task.due_date, today)}</span>}
+                </li>;
+              })}
+            </ul>
+          </div>}
+      {picking && <SchedulePicker tasks={unscheduled} byId={byId} close={() => setPicking(false)} choose={task => {
+        setPicking(false);
+        schedule(task);
+      }} />}
     </section>
   );
 }
@@ -142,6 +200,7 @@ export default function Calendar({ active }) {
     },
   });
   const hourWidth = 110 * zoom / 100;
+  useLayoutEffect(() => { showCurrentTime(scroller.current, new Date()); }, []);
   useLayoutEffect(() => {
     const anchor = zoomAnchor.current;
     if (anchor && scroller.current) {
@@ -171,7 +230,7 @@ export default function Calendar({ active }) {
   const today = localDate(now);
   const anchor = selected ?? today;
   const week = sunday(anchor);
-  const minute = now.getHours() * 60 + now.getMinutes();
+  const minute = wallMinute(now);
   const byId = new Map(active.map(area => [area.id, area]));
   const prayerArea = active.find(area => area.starter_key === "prayer");
   const prayerVisible = !!prayerArea && !hidden.includes(prayerArea.id);
@@ -205,6 +264,7 @@ export default function Calendar({ active }) {
 
   const eventData = eventResult?.key === eventKey ? eventResult : null;
   const events = (eventData?.items ?? []).filter(event => byId.has(event.area_id) && !hidden.includes(event.area_id));
+  const tasksById = new Map((taskList.tasks ?? []).map(task => [task.id, task]));
   const deadlines = (taskList.tasks ?? []).filter(task => task.due_date && byId.has(task.area_id) && !hidden.includes(task.area_id));
   const detailTask = details?.kind === "task" && taskList.tasks?.find(task => task.id === details.id);
   const detailEvent = details?.kind === "event" && (events.find(event => event.id === details.block.id) ?? details.block);
@@ -225,11 +285,17 @@ export default function Calendar({ active }) {
     if (!next) return;
     const board = scroller.current;
     if (board) {
-      const dayWidth = board.querySelector(".calendar-day").offsetWidth;
-      const center = (board.clientWidth - dayWidth) / 2;
+      const center = timelineCenter(board);
       zoomAnchor.current = { center, hour: (board.scrollLeft + center) / hourWidth };
     }
     setZoom(next);
+  }
+
+  function goToToday() {
+    const current = new Date();
+    setNow(current);
+    select(null);
+    showCurrentTime(scroller.current, current);
   }
 
   async function saveDrag(operation, item, { start, end }) {
@@ -248,6 +314,7 @@ export default function Calendar({ active }) {
         starts_at: start.toISOString(), ends_at: end.toISOString(),
         notes: creating ? "" : item.notes,
       });
+      if (creating) taskList.markScheduled(item.id);
       const startOfWeek = Date.parse(week + "T00:00");
       const endOfWeek = Date.parse(shift(week, 7) + "T00:00");
       if (Date.parse(saved.starts_at) < endOfWeek && Date.parse(saved.ends_at) > startOfWeek) {
@@ -277,6 +344,7 @@ export default function Calendar({ active }) {
     inspect(null);
     setDragError("");
     if (event) {
+      if (event.task_id) taskList.markScheduled(event.task_id);
       const start = new Date(event.starts_at);
       if (start >= new Date(shift(week, 7) + "T00:00") ||
           new Date(event.ends_at) <= new Date(week + "T00:00")) {
@@ -285,6 +353,7 @@ export default function Calendar({ active }) {
       setNotice(hidden.includes(event.area_id) ? "Event saved to a hidden layer." : "Event saved.");
     } else {
       setNotice("Event deleted.");
+      taskList.retry();
     }
     refreshEvents(n => n + 1);
   }
@@ -301,7 +370,7 @@ export default function Calendar({ active }) {
           <div className="calendar-week-controls" role="group" aria-label="Calendar week">
             <button type="button" aria-label="Previous calendar week" onClick={() => select(shift(anchor, -7))}><ChevronLeft aria-hidden="true" /></button>
             <button type="button" aria-label="Next calendar week" onClick={() => select(shift(anchor, 7))}><ChevronRight aria-hidden="true" /></button>
-            <button type="button" onClick={() => { setNow(new Date()); select(null); }}>Today</button>
+            <button type="button" onClick={goToToday}>Today</button>
           </div>
           <button type="button" className="primary calendar-new" disabled={!active.length || savingDrag}
             onClick={() => { setNotice(""); edit({}); }}><Plus aria-hidden="true" /> New event</button>
@@ -342,16 +411,15 @@ export default function Calendar({ active }) {
         <div className="calendar-center">
           {eventData?.error ? <div className="calendar-inline-message" role="alert">
             {eventData.error} <button type="button" onClick={() => refreshEvents(n => n + 1)}>Retry</button>
-          </div> : !eventData ? <p className="calendar-status" role="status">Loading events…</p> :
-            !events.length ? <p className="calendar-status" role="status">No visible events this week.</p> : null}
+          </div> : !eventData && <p className="calendar-status" role="status">Loading events…</p>}
           {notice && <p className="calendar-status" role="status">{notice}</p>}
           {savingDrag && <p className="calendar-status" role="status">Saving calendar change…</p>}
           {dragError && <p className="calendar-status" role="alert">{dragError}</p>}
-          <CalendarTimeline {...{ week, today, minute, events, deadlines, prayers, byId, prayerVisible, scroller, startDrag, preview, hourWidth }}
+          <CalendarTimeline {...{ week, today, minute, events, deadlines, prayers, byId, tasksById, prayerVisible, scroller, startDrag, preview, hourWidth }}
             inspect={(block, anchor) => { if (!dragPending.current) inspect({ kind: "event", block, anchor }); }}
             inspectTask={inspectTask} />
         </div>
-        <CalendarTasks {...{ active, week, startDrag, taskList }} inspect={inspectTask} schedule={task => {
+        <CalendarTasks {...{ active, week, today, startDrag, taskList }} busy={savingDrag} inspect={inspectTask} schedule={task => {
           if (!dragPending.current) { setNotice(""); edit({ task }); }
         }} />
       </div>
@@ -366,9 +434,10 @@ export default function Calendar({ active }) {
         </> : <span>{preview.day ? "No valid time here" : "Drop on a day and time"}</span>}
       </div>}
       {detailEvent && !editor && <CalendarBlockDetails block={detailEvent} anchor={details.anchor}
-        area={byId.get(detailEvent.area_id)} task={taskList.tasks?.find(task => task.id === detailEvent.task_id)}
+        area={byId.get(detailEvent.area_id)} task={tasksById.get(detailEvent.task_id)} today={today}
         close={() => inspect(null)} edit={() => { setNotice(""); edit({ event: detailEvent }); }} />}
       {detailTask && !taskEditor.draft && <TaskDetails task={detailTask} anchor={details.anchor}
+        today={today} showPlanned={false}
         area={byId.get(detailTask.area_id)} close={() => inspect(null)} edit={() => taskEditor.edit(detailTask)}
         toggle={() => taskEditor.save({ ...detailTask, completed: !detailTask.completed })}
         busy={taskEditor.busy} error={taskEditor.error} />}

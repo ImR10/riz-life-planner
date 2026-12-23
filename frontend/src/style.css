@@ -522,6 +522,16 @@ dialog {
   color: var(--ink);
 }
 dialog::backdrop { background: #08172270; }
+[data-scroll-fade] { scrollbar-width: none; }
+[data-scroll-fade]::-webkit-scrollbar { display: none; }
+[data-scroll-fade][data-more-right] { --scroll-fade-right: 18px; }
+[data-scroll-fade][data-more-below] { --scroll-fade-bottom: 22px; }
+[data-scroll-fade]:is([data-more-right], [data-more-below]) {
+  mask-image:
+    linear-gradient(to right, #000 calc(100% - var(--scroll-fade-right, 0px)), transparent),
+    linear-gradient(to bottom, #000 calc(100% - var(--scroll-fade-bottom, 0px)), transparent);
+  mask-composite: intersect;
+}
 .task-form, .task-form label { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 .task-form { padding: 0 22px 22px; }
 .task-form label { gap: 5px; font-weight: 600; }

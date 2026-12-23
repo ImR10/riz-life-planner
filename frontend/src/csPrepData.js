@@ -20,12 +20,8 @@ const links = [
 
 export const completedCount = items => items.filter(item => item.completed).length;
 
-export function suggestedProblem(problems, today) {
-  if (!problems.length) return null;
-  const unfinished = problems.filter(problem => !problem.completed);
-  const candidates = unfinished.length ? unfinished : problems;
-  const day = Math.floor(Date.parse(today) / 86400000);
-  return candidates[((day % candidates.length) + candidates.length) % candidates.length];
+export function suggestedProblem(problems) {
+  return problems.find(problem => !problem.completed) ?? null;
 }
 
 export function topicRows(problems) {

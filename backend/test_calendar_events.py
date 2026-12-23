@@ -53,8 +53,15 @@ class CalendarEventTests(unittest.TestCase):
     def test_multiple_blocks_and_event_changes_leave_task_intact(self):
         task = self.new_task()
         task_id = task["id"]
+
+        def has_block():
+            tasks = self.client.get("/api/tasks", params={"include_scheduling": "true"}).json()
+            return next(row["has_calendar_block"] for row in tasks if row["id"] == task_id)
+
+        self.assertFalse(has_block())
         first = self.create(task_id=task_id, title="First session")
         second = self.create(task_id=task_id, title="Second session")
+        self.assertTrue(has_block())
         self.assertEqual(self.task(task_id), task)
         path = f"{self.path}/{first}"
         response = self.client.put(path, json=self.event | {"title": "Moved", "ends_at": "2026-12-14T02:00:00-05:00"})
@@ -66,6 +73,9 @@ class CalendarEventTests(unittest.TestCase):
         self.assertNotIn(first, self.list_monday(self.client))
         self.assertIn(second, self.list_monday(self.client))
         self.assertEqual(self.task(task_id), task)
+        self.assertTrue(has_block())
+        self.assertEqual(self.client.delete(f"{self.path}/{second}").status_code, 204)
+        self.assertFalse(has_block())
 
     def test_task_deletion_requires_choice_and_keeps_block_details(self):
         task_id = self.new_task()["id"]

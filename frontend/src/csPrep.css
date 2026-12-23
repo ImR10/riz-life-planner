@@ -75,13 +75,11 @@
   overflow: auto;
   overflow-anchor: none;
   overscroll-behavior-inline: contain;
-  scrollbar-width: none;
   border-radius: 0 0 12px 12px;
   background: color-mix(in srgb, var(--accent) 4%, var(--panel));
   cursor: grab;
   user-select: none;
 }
-.cs-map-viewport::-webkit-scrollbar { display: none; }
 .cs-map-track {
   display: grid;
   justify-items: center;
