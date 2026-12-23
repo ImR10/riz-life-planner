@@ -77,9 +77,11 @@ export default function Home({ active, area, winter, today }) {
       notes: "", due_date: null, completed: false });
   }
 
-  function row(t, deadline) {
+  function row(t, deadline, hideDueToday) {
     const owner = byId.get(t.area_id);
-    const showPlanned = t.planned_day && (deadline || t.planned_day !== today);
+    const showPlanned = t.planned_day && (t.planned_day !== today || (deadline && area));
+    const showBacklog = deadline && !t.planned_day;
+    const showDue = !deadline && t.due_date && (!hideDueToday || t.due_date !== today);
     return (
       <div key={t.id} className="task-row" style={{ "--accent": owner.color }}>
         <input type="checkbox" checked={t.completed} disabled={busy}
@@ -89,10 +91,10 @@ export default function Home({ active, area, winter, today }) {
           {deadline && <time dateTime={t.due_date} title={label(t.due_date)}>Due {relativeDay(t.due_date, today)}</time>}
           <button className="edit-title" aria-label={"View " + t.title} aria-haspopup="dialog"
             title={owner.name} disabled={busy} onClick={event => inspect(t, event.currentTarget)}>{t.title}</button>
-          {(deadline || showPlanned || t.due_date) && <div className="task-meta">
+          {(showBacklog || showPlanned || showDue) && <div className="task-meta">
             {showPlanned && <span title={label(t.planned_day)}>Planned {relativeDay(t.planned_day, today)}</span>}
-            {deadline && !t.planned_day && <span>Backlog · {weekLabel(t.week_start)}</span>}
-            {!deadline && t.due_date &&
+            {showBacklog && <span>Backlog · {weekLabel(t.week_start)}</span>}
+            {showDue &&
               <span className="due-label" title={label(t.due_date)}>Due {relativeDay(t.due_date, today)}</span>}
           </div>}
           {t.notes && <details><summary>Notes</summary>{t.notes}</details>}
@@ -102,13 +104,13 @@ export default function Home({ active, area, winter, today }) {
   }
   const planned = weekly.filter(t => t.planned_day && t.planned_day !== today)
     .sort((a, b) => a.planned_day.localeCompare(b.planned_day));
-  function panel(Symbol, title, items, empty, deadline = false) {
+  function panel(Symbol, title, items, empty, { deadline = false, hideDueToday = false } = {}) {
     return (
       <section>
         <h2><Symbol />{title}<span className="count">{items.length}</span>
           {area && deadline && <small>All weeks</small>}
         </h2>
-        {items.length ? items.map(t => row(t, deadline)) : <p className="quiet">{empty}</p>}
+        {items.length ? items.map(t => row(t, deadline, hideDueToday)) : <p className="quiet">{empty}</p>}
       </section>
     );
   }
@@ -116,9 +118,9 @@ export default function Home({ active, area, winter, today }) {
   const Icon = area?.icon;
   const agenda = <>
     {current || !area
-      ? panel(Clock3, area ? "Today" : "Today’s to-do", visible.filter(t => t.planned_day === today), "Nothing planned for today.")
+      ? panel(Clock3, area ? "Today" : "Today’s to-do", visible.filter(t => t.planned_day === today), "Nothing planned for today.", { hideDueToday: !area })
       : panel(CalendarDays, "Planned days", planned, "No tasks planned for this week.")}
-    {panel(Flag, area ? "Upcoming deadlines" : "Upcoming", upcoming, "No upcoming deadlines.", true)}
+    {panel(Flag, area ? "Upcoming deadlines" : "Upcoming", upcoming, "No upcoming deadlines.", { deadline: true })}
     {panel(Inbox, "Weekly backlog", weekly.filter(t => !t.planned_day), "No unplanned tasks for this week.")}
   </>;
   const otherDays = current && panel(CalendarDays, "Other planned days", planned, "No tasks planned for other days.");

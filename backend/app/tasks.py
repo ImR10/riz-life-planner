@@ -53,8 +53,16 @@ def linked_block_count(db, task_id):
 
 
 @router.get("")
-def list_tasks():
+def list_tasks(include_scheduling: bool = False):
     with connect() as db:
+        if include_scheduling:
+            return db.execute(
+                """SELECT t.*, EXISTS (
+                       SELECT 1 FROM calendar_events e WHERE e.task_id=t.id
+                   ) AS has_calendar_block
+                   FROM tasks t JOIN areas a ON a.id=t.area_id
+                   WHERE NOT a.archived ORDER BY t.id"""
+            ).fetchall()
         return db.execute(
             """SELECT t.* FROM tasks t JOIN areas a ON a.id=t.area_id
                WHERE NOT a.archived ORDER BY t.id"""

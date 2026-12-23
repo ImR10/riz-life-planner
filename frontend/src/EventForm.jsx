@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { AlignLeft, CalendarDays, X } from "lucide-react";
 import { localDate } from "./dates";
 import { eventRequest } from "./calendarApi";
 
@@ -16,6 +17,17 @@ function toInstant(input, original) {
   return date;
 }
 
+function BlockTimeFields({ name, value, change }) {
+  const [date, time] = value.split("T");
+  return <fieldset className="block-time-fields">
+    <legend>{name}</legend>
+    <input aria-label={`${name} date`} type="date" required value={date}
+      onChange={event => change(`${event.target.value}T${time}`)} />
+    <input aria-label={`${name} time`} type="time" required value={time}
+      onChange={event => change(`${date}T${event.target.value}`)} />
+  </fieldset>;
+}
+
 export default function EventForm({ event, task, day, active, close, changed }) {
   const dialog = useRef(null);
   const [busy, setBusy] = useState(false);
@@ -23,6 +35,7 @@ export default function EventForm({ event, task, day, active, close, changed }) 
   const [startValue, setStart] = useState(() => event ? localInput(event.starts_at) : day + "T09:00");
   const [endOverride, setEnd] = useState(null);
   const taskId = task?.id ?? event?.task_id;
+  const editingBlock = !!(event && taskId);
   const layer = active.find(area => area.id === (task?.area_id ?? event?.area_id));
   const startTime = Date.parse(startValue);
   const defaultEnd = task && endOverride === null && Number.isFinite(startTime)
@@ -37,8 +50,8 @@ export default function EventForm({ event, task, day, active, close, changed }) 
     setError("");
     setBusy(true);
     try {
-      const start = toInstant(fields.get("starts_at"), event?.starts_at);
-      const end = defaultEnd ?? toInstant(fields.get("ends_at"), event?.ends_at);
+      const start = toInstant(startValue, event?.starts_at);
+      const end = defaultEnd ?? toInstant(endValue, event?.ends_at);
       if (end <= start) throw new Error("End must be after start.");
       const saved = await eventRequest(event ? "PUT" : "POST", event ? "/" + event.id : "", {
         title: fields.get("title"),
@@ -65,11 +78,34 @@ export default function EventForm({ event, task, day, active, close, changed }) 
   }
 
   return (
-    <dialog ref={dialog} aria-labelledby="event-heading" onCancel={e => {
+    <dialog className={editingBlock ? "block-editor" : undefined} ref={dialog} aria-labelledby="event-heading" onCancel={e => {
       e.preventDefault();
       if (!busy) close();
     }}>
-      <form className="task-form event-form" onSubmit={save}>
+      {editingBlock ? <form className="task-form block-editor-form" onSubmit={save}>
+        <div className="block-editor-header">
+          <h2 id="event-heading">Edit task block</h2>
+          <button type="button" className="block-editor-close" aria-label="Close editor" onClick={close} disabled={busy}><X aria-hidden="true" /></button>
+          <button className="primary" disabled={busy}>{busy ? "Saving…" : "Save block"}</button>
+        </div>
+        <input className="block-editor-title" name="title" aria-label="Title" required autoFocus maxLength={200} defaultValue={event.title} />
+        <div className="block-editor-times">
+          <BlockTimeFields name="Start" value={startValue} change={setStart} />
+          <BlockTimeFields name="End" value={endValue} change={setEnd} />
+        </div>
+        <div className="block-editor-details">
+          <div className="block-editor-layer">
+            <CalendarDays aria-hidden="true" />
+            <div><span>Calendar</span><strong className="calendar-area-label" style={{"--area-color": layer?.color ?? "var(--muted)"}}>{layer?.name ?? "Unavailable area"}</strong></div>
+          </div>
+          <label className="block-editor-notes">
+            <AlignLeft aria-hidden="true" /><span>Description</span>
+            <textarea name="notes" rows={5} maxLength={5000} placeholder="Add a description" defaultValue={event.notes} />
+          </label>
+        </div>
+        {error && <p role="alert">{error}</p>}
+        <button type="button" className="block-editor-delete" onClick={remove} disabled={busy}>Delete block</button>
+      </form> : <form className="task-form event-form" onSubmit={save}>
         <h2 id="event-heading">{task ? "Schedule task" : taskId ? "Edit task block" : event ? "Edit event" : "New event"}</h2>
         {taskId && <p className="event-link-note">Linked task block · {layer?.name ?? "Unavailable area"}</p>}
         <label>Title<input name="title" required autoFocus={!task} maxLength={200} defaultValue={event?.title ?? task?.title} /></label>
@@ -90,7 +126,7 @@ export default function EventForm({ event, task, day, active, close, changed }) 
           <button type="button" onClick={close} disabled={busy}>Cancel</button>
           <button className="primary" disabled={busy}>{busy ? "Saving…" : taskId ? "Save block" : "Save event"}</button>
         </div>
-      </form>
+      </form>}
     </dialog>
   );
 }

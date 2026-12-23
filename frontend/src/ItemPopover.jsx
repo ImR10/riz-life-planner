@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef } from "react";
 import { Pencil, X } from "lucide-react";
-import { label, weekLabel } from "./dates";
+import { calendarDateLabel, calendarWeekLabel, label, weekLabel } from "./dates";
 
 function outside(event) {
   if (event.target !== event.currentTarget) return false;
@@ -43,7 +43,7 @@ export default function ItemPopover({ anchor, title, close, area, edit, busy, co
       onPointerDown={event => { backdropPress.current = outside(event); }}
       onClick={event => { if (!busy && backdropPress.current && outside(event)) close(); backdropPress.current = false; }}>
       <div className="item-popover-tools">
-        {edit && <button type="button" disabled={busy} onClick={edit}><Pencil aria-hidden="true" /> Edit</button>}
+        {edit && <button type="button" aria-label="Edit" title="Edit" disabled={busy} onClick={edit}><Pencil aria-hidden="true" /></button>}
         <button type="button" aria-label="Close details" autoFocus disabled={busy} onClick={close}><X aria-hidden="true" /></button>
       </div>
       {area && <div className="calendar-area-label" style={{ "--area-color": area.color }}>{area.name}</div>}
@@ -53,19 +53,20 @@ export default function ItemPopover({ anchor, title, close, area, edit, busy, co
   );
 }
 
-export function TaskDates({ task }) {
+export function TaskDates({ task, today, showPlanned = true }) {
   return <>
-    <dt>{task.planned_day ? "Assigned week" : "Weekly backlog"}</dt>
-    <dd>{weekLabel(task.week_start)}</dd>
-    {task.planned_day && <><dt>Planned day</dt><dd>{label(task.planned_day)}</dd></>}
-    {task.due_date && <><dt>Due date</dt><dd>{label(task.due_date)}</dd></>}
+    <dt>{task.planned_day || today ? "Assigned week" : "Weekly backlog"}</dt>
+    <dd>{today ? calendarWeekLabel(task.week_start, today) : weekLabel(task.week_start)}
+      {today && !task.planned_day && " (Backlog)"}</dd>
+    {showPlanned && task.planned_day && <><dt>Planned day</dt><dd>{today ? calendarDateLabel(task.planned_day, today) : label(task.planned_day)}</dd></>}
+    {task.due_date && <><dt>Due date</dt><dd>{today ? calendarDateLabel(task.due_date, today) : label(task.due_date)}</dd></>}
   </>;
 }
 
-export function TaskDetails({ task, area, close, edit, toggle, error, busy, anchor }) {
+export function TaskDetails({ task, area, close, edit, toggle, error, busy, anchor, today, showPlanned }) {
   return (
     <ItemPopover {...{ anchor, area, close, edit, busy }} title={task.title}>
-      <dl><TaskDates task={task} />
+      <dl><TaskDates {...{task, today, showPlanned}} />
         {task.notes && <><dt>Notes</dt><dd>{task.notes}</dd></>}
       </dl>
       {error && <p role="alert">{error}</p>}

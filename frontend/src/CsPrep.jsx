@@ -98,17 +98,20 @@ function RoadmapViewport({ height, children }) {
 
   function startPan(event) {
     drag.current = null;
-    if (event.pointerType !== "mouse" || event.button !== 0) return;
+    if (event.pointerType !== "mouse" || (event.button !== 0 && event.button !== 1)) return;
+    const middleButton = event.button === 1;
+    if (middleButton) event.preventDefault();
     const element = event.currentTarget;
     drag.current = {
       id: event.pointerId, x: event.clientX, y: event.clientY,
       left: element.scrollLeft, top: element.scrollTop, moved: false,
+      buttonMask: middleButton ? 4 : 1,
     };
   }
 
   function pan(event) {
     const start = drag.current;
-    if (start?.id !== event.pointerId || !(event.buttons & 1)) return;
+    if (start?.id !== event.pointerId || !(event.buttons & start.buttonMask)) return;
     const element = event.currentTarget;
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
@@ -149,6 +152,7 @@ function RoadmapViewport({ height, children }) {
     </div>
     <div className="cs-map-viewport" ref={viewport} tabIndex={0} role="region" aria-label="NeetCode roadmap map"
       style={{ "--map-zoom": zoom / 100 }} onPointerDown={startPan} onPointerMove={pan}
+      onAuxClick={event => { if (event.button === 1) event.preventDefault(); }}
       onPointerUp={endPan} onPointerCancel={endPan} onLostPointerCapture={endPan} onClickCapture={suppressDragClick}>
       <div className="cs-map-track">
         <div ref={tree} className="cs-tree" style={{ "--tree-height": height + "px" }}>{children}</div>
@@ -574,7 +578,7 @@ export default function CsPrep({ area, today }) {
   const [data, setData] = useState(null);
   const [selection, select] = useState(null);
   const [error, setError] = useState("");
-  const suggested = data && suggestedProblem(data.problems, today);
+  const suggested = data && suggestedProblem(data.problems);
   function load() {
     setError("");
     request("").then(setData).catch(e => setError(e.message));
@@ -605,11 +609,12 @@ export default function CsPrep({ area, today }) {
         : <>
           <section className="cs-today">
             <div>
-              <h2><Target aria-hidden="true" />Today's suggested problem</h2>
-              <p><strong>{suggested.title}</strong><span>{suggested.topic} · {suggested.difficulty}</span></p>
+              <h2><Target aria-hidden="true" />Next NeetCode problem</h2>
+              {suggested ? <p><strong>{suggested.title}</strong><span>{suggested.topic} · {suggested.difficulty}</span></p>
+                : <p>All {data.problems.length} problems are complete.</p>}
             </div>
-            <button onClick={() => select({ topic: suggested.topic, initialProblem: suggested.number })}
-              aria-haspopup="dialog">{suggested.completed ? "Review problem" : "Open problem"}</button>
+            {suggested && <button onClick={() => select({ topic: suggested.topic, initialProblem: suggested.number })}
+              aria-haspopup="dialog">Open problem</button>}
           </section>
           <div className="cs-layout" style={{"--accent": area.color}}>
             <Roadmap problems={data.problems} select={topic => select({ topic })} quickLog={() => select({})} />
