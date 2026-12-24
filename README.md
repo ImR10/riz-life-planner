@@ -140,6 +140,12 @@ The hosted build serves React and FastAPI from one HTTPS origin. Vite builds the
 browser files into `backend/planner-web/` and the FastAPI entrypoint
 `backend/server.py` serves them alongside `/api/…`. Hosted API responses use
 `Cache-Control: private, no-store`, and hosted FastAPI docs are disabled.
+Vercel discovers `server.py` at the backend root and installs runtime
+dependencies from `backend/requirements.txt`, the same file used locally.
+Keep that as the sole runtime dependency manifest. Vercel gives a root
+`pyproject.toml` precedence, even when it only contains tool settings.
+The hosted app can serve its generated `/assets/` files through FastAPI
+when Vercel leaves the static mount in the function to preserve middleware.
 
 ### Prepare a separate Neon database
 
