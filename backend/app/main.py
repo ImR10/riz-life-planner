@@ -1,5 +1,5 @@
 import psycopg
-from fastapi import FastAPI, HTTPException
+from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from typing import Annotated
@@ -13,27 +13,18 @@ from .prayer_times import router as prayer_router
 from .summary import router as summary_router
 from .tasks import router as task_router
 
-app = FastAPI(title="Riz Planner")
-app.include_router(task_router)
-app.include_router(daily_router)
-app.include_router(prayer_router)
-app.include_router(summary_router)
-app.include_router(calendar_router)
-app.include_router(cs_router)
-app.include_router(prayer_history_router)
+router = APIRouter()
 
 
-@app.get("/api/health")
+@router.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.exception_handler(psycopg.errors.UniqueViolation)
 def duplicate(request, exc):
     return JSONResponse({"detail": "Name already used. Check archived areas too."}, 409)
 
 
-@app.exception_handler(psycopg.Error)
 def unavailable(request, exc):
     return JSONResponse({"detail": "Check PostgreSQL, DATABASE_URL and migrations."}, 503)
 
@@ -53,7 +44,7 @@ class Archive(BaseModel):
     archived: bool
 
 
-@app.get("/api/areas")
+@router.get("/api/areas")
 def areas(include_archived: bool = False):
     with connect() as db:
         return db.execute(
@@ -62,7 +53,7 @@ def areas(include_archived: bool = False):
         ).fetchall()
 
 
-@app.post("/api/areas", status_code=201)
+@router.post("/api/areas", status_code=201)
 def create(area: Area):
     with connect() as db:
         return db.execute(
@@ -71,7 +62,7 @@ def create(area: Area):
         ).fetchone()
 
 
-@app.patch("/api/areas/{area_id}")
+@router.patch("/api/areas/{area_id}")
 def update(area_id: int, change: Area | Archive):
     with connect() as db:
         if isinstance(change, Archive):
@@ -87,3 +78,16 @@ def update(area_id: int, change: Area | Archive):
         if not row:
             raise HTTPException(404, "Area no longer exists. Refresh the page.")
         return row
+
+
+def create_app(*, docs: bool = True) -> FastAPI:
+    app = FastAPI(title="Riz Planner", openapi_url="/openapi.json" if docs else None)
+    app.add_exception_handler(psycopg.errors.UniqueViolation, duplicate)
+    app.add_exception_handler(psycopg.Error, unavailable)
+    for api in (router, task_router, daily_router, prayer_router, summary_router,
+                calendar_router, cs_router, prayer_history_router):
+        app.include_router(api)
+    return app
+
+
+app = create_app()
