@@ -89,7 +89,7 @@ export default function Home({ active, area, winter, today }) {
     const showBacklog = deadline && !t.planned_day;
     const showDue = !deadline && t.due_date && (!hideDueToday || t.due_date !== today);
     return (
-      <div key={t.id} className="task-row" style={{ "--accent": owner.color }}>
+      <div key={t.id} className={"task-row" + (!t.completed && t.planned_day && t.planned_day < today ? " task-overdue" : "")} style={{ "--accent": owner.color }}>
         <input type="checkbox" checked={t.completed} disabled={busy}
           aria-label={(t.completed ? "Reopen " : "Complete ") + t.title}
           onChange={() => change({ ...t, completed: !t.completed })} />
@@ -177,7 +177,8 @@ export default function Home({ active, area, winter, today }) {
             </>}
             <div className="planner-column">
               <div className="agenda">{agenda}</div>
-              <WeekStrip {...{ today, week, visible, byId, inspect, add, busy }} />
+              <WeekStrip {...{ today, week, visible, byId, inspect, add, busy }}
+                move={(task, date) => change({ ...task, planned_day: date, week_start: sunday(date) })} />
             </div>
             <div className="focus-column">
               <AreaOverview {...{ active, visible, weekly, today, week }} />

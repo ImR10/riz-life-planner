@@ -321,3 +321,10 @@
   .agenda::after { grid-area: 3 / 1 / span 1 / span 1; }
   .daily::after { grid-row: 3; }
 }
+
+/* Planned tasks can be moved without changing their deadlines. */
+.day-task[draggable="true"] { cursor: grab; }
+.day-task[draggable="true"]:active { cursor: grabbing; }
+.day-cell.day-drop-target { outline: 2px dashed var(--green); outline-offset: -2px; border-radius: 8px; }
+.day-task.task-overdue, .task-row.task-overdue { outline: 2px solid #d95360; outline-offset: -2px; border-radius: 8px; }
+

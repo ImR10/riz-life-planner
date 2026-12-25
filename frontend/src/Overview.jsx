@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Snowflake, Flame, ChevronRight, Grid3X3, Layers, Plus, CalendarDays } from "lucide-react";
 import { label, sunday, shift, weekLabel } from "./dates";
 import { DayAgenda } from "./ItemPopover";
@@ -19,8 +19,11 @@ export function PeriodPreview({ today, winter }) {
   );
 }
 
-export function WeekStrip({ today, week, visible, byId, inspect, add, busy }) {
+export function WeekStrip({ today, week, visible, byId, inspect, add, busy, move }) {
   const [agenda, showAgenda] = useState(null);
+  const [dragged, setDragged] = useState(null);
+  const [target, setTarget] = useState(null);
+  const ignoreClickUntil = useRef(0);
   const itemsFor = date => visible.filter(task => task.planned_day === date || task.due_date === date);
   function item(task, date, origin) {
     const owner = byId.get(task.area_id);
@@ -28,11 +31,23 @@ export function WeekStrip({ today, week, visible, byId, inspect, add, busy }) {
     const planned = task.planned_day === date;
     return (
       <button key={task.id} disabled={busy} aria-haspopup="dialog"
+        draggable={!busy}
+        onDragStart={event => {
+          event.dataTransfer.setData("application/x-planner-day-task", String(task.id));
+          event.dataTransfer.effectAllowed = "move";
+          setDragged(task.id);
+        }}
+        onDragEnd={() => {
+          ignoreClickUntil.current = Date.now() + 300;
+          setDragged(null);
+          setTarget(null);
+        }}
         onClick={event => {
+          if (Date.now() < ignoreClickUntil.current) return;
           if (origin) showAgenda(null);
           inspect(task, origin ?? event.currentTarget);
         }}
-        className="day-task" style={{ "--accent": owner.color }} title={owner.name + " · " + task.title}>
+        className={"day-task" + (!task.completed && task.planned_day && task.planned_day < today ? " task-overdue" : "")} style={{ "--accent": owner.color }} title={owner.name + " · " + task.title}>
         <span>{due ? (planned ? "Planned + due" : "Due") : "Planned"}</span>
         <b className="day-task-title">{task.completed ? <s>{task.title}</s> : task.title}</b>
       </button>
@@ -46,7 +61,22 @@ export function WeekStrip({ today, week, visible, byId, inspect, add, busy }) {
           const date = shift(week, i);
           const items = itemsFor(date);
           return (
-            <div key={date} className="day-cell" aria-current={today === date ? "date" : undefined}>
+            <div key={date} className={"day-cell" + (target === date ? " day-drop-target" : "")} aria-current={today === date ? "date" : undefined}
+              onDragOver={event => {
+                if (!busy && dragged !== null) {
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = "move";
+                  setTarget(date);
+                }
+              }}
+              onDrop={event => {
+                event.preventDefault();
+                const task = visible.find(t => t.id === dragged);
+                setDragged(null);
+                setTarget(null);
+                ignoreClickUntil.current = Date.now() + 300;
+                if (!busy && task && task.planned_day !== date) move(task, date);
+              }}>
               <button className="day-add" disabled={busy} onClick={() => add(date)}
                 aria-label={"Add task on " + label(date)} title={"Add task on " + label(date)}>
                 {name}<b>{Number(date.slice(-2))}</b><Plus />

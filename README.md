@@ -1,109 +1,57 @@
 # Riz Planner
 
-Riz Planner is a personal dashboard for planning my week and tracking projects,
-study, workouts, nutrition, and prayer. Home brings today's tasks, upcoming
-deadlines, and the weekly backlog together, with a tab for each life area.
+[Open Riz Planner](https://riz-life-planner.vercel.app/)
 
-## Roadmap
+A personal planner for organizing projects, study, prayer, workouts, and nutrition.
+Home brings daily plans, deadlines, and the weekly backlog together. Customizable
+area tabs keep each part of life accessible on a PC or iPhone.
 
-- [x] Customizable area tabs and shared tasks saved in PostgreSQL
-- [x] Home dashboard with a seven-day view, deadlines, and weekly backlog
-- [x] Prayer times and check-ins, workout splits, nutrition logs, and activity streaks
-- [x] On-demand Gemini summaries on Home and CS Stuff → Tasks
-- [x] CS roadmap, manual completion, and practice history
-- [x] Prayer history, past check-ins, and a daily Qur’an reminder
-- [x] Horizontal calendar with saved events, area layers, and prayer times
-- [ ] AI summaries for other areas
-- [ ] Automatic task carry-forward, late warnings, and a weekly review
-- [x] Schedule tasks as calendar blocks without changing task dates or status
-- [ ] Recurring tasks and events, custom periods, and goal tracking
-- [ ] Running logs and spaced repetition for CS practice
+## Demo / Screenshots
 
-Already set up? Jump to [Start the app](#start-the-app).
+The hosted app requires authorized access. A repository screenshot is still to be
+added. Use synthetic data and hide personal details before sharing screenshots.
 
-## CS Stuff and Prayer
+## Installation
 
-**CS Stuff** opens on **Tasks**. Under **NeetCode 150**, the suggestion is
-the first incomplete problem in catalog order. Use **Quick log attempt**
-to choose any topic and problem. Logging an attempt marks the problem complete.
-You can change that status manually and edit saved attempts. The practice grid
-counts distinct problems each day over 20 weeks. Spaced repetition is planned.
+These commands are for Windows with Git Bash. Install Git, Node.js 22.12+,
+Python 3.14 with the Windows `py` launcher, and Docker Desktop using Linux
+containers. Start Docker Desktop before running the database.
 
-The catalog covers 150 problems across 18 topics. The tracker supplied 149
-names. Comparing them with [NeetCode's index](https://github.com/neetcode-gh/leetcode/blob/main/.problemSiteData.json)
-identified [Count Good Nodes in Binary Tree](https://leetcode.com/problems/count-good-nodes-in-binary-tree/)
-as the missing problem. The migrations import no personal history and leave
-saved progress intact.
+### Clone the repository
 
-**Generate Summary** on CS Stuff → Tasks sends Gemini CS task counts, topic
-completion totals, and counts of attempts by outcome for the selected period.
-Problem completion totals are all-time. Notes and prayer records stay local.
-To enable summaries, set
-`GEMINI_API_KEY` and `GEMINI_MODEL` in `backend/.env` and restart FastAPI.
+```bash
+git clone https://github.com/ImR10/riz-life-planner.git
+cd riz-life-planner
+```
 
-**Prayer** shares today's check-ins and the saved city with Home. Choose
-a week, month, or year and select a past day to edit its check-ins. Totals
-use five prayers per day for the full period. Blank days mean no check-ins
-are recorded. The three sourced reminders rotate daily and work offline.
-Prayer tasks remain on Home.
-
-## Calendar
-
-Open **Home → Calendar** to add or edit events. Events use your browser's
-local time and are saved to PostgreSQL. Each active area is a layer. Hiding
-a layer only affects this browser. To see events from an archived area again,
-restore the area under **Manage areas** and enable its layer if it was hidden.
-
-Prayer markers use the city saved in this browser on Home or Prayer.
-The Prayer layer controls marker visibility.
-
-For an existing installation, run the backend dependency install once to add
-the time-zone data package. The normal startup command then applies the
-calendar migration.
-
-Use **Schedule** beside an open task in Calendar to block out time on its
-area layer. You can schedule the same task more than once. Completing it
-keeps its blocks on the calendar. Moving the task to a different area moves
-its linked blocks to that layer. Deleting the task lets you keep its blocks
-as standalone events or delete them with the task.
-
-With a mouse, drag a task title onto a date row to schedule one hour. Drag
-the middle of a block to move it, or drag an edge to resize it in 15-minute
-increments. Press **Esc** to cancel a drag. On a phone or with the keyboard,
-use **Schedule** or open the block's edit form.
-
-## First-time setup
-
-Install Docker Desktop (Linux containers), Node.js 22.12+, and Python 3.14
-for Windows with the `py` launcher. Run each block in Git Bash from the
-project root.
-
-**Backend**
+### Install the backend
 
 ```bash
 cd backend
 cp -n .env.example .env
 py -3.14 -m venv .venv
 ./.venv/Scripts/python.exe -m pip install -r requirements.txt
+cd ..
 ```
 
-In `backend/.env`, replace `replace_with_random_password` with a private
-password before starting a fresh database. If PostgreSQL is already set up,
-keep your existing `.env` and password.
+For a new local database, replace `replace_with_random_password` in
+`backend/.env` with a private password. Preserve an existing installation's
+environment file and password. The example connects to local PostgreSQL on
+`127.0.0.1:5433`, with database and role `planner`.
 
-**Frontend**
+### Install the frontend
 
 ```bash
 cd frontend
 npm ci
+cd ..
 ```
 
-## Start the app
+## Usage
 
-Open Docker Desktop and wait for it to start. Then open two Git Bash
-terminals at the project root.
+Open two Git Bash terminals at the repository root.
 
-**Terminal 1 — PostgreSQL and FastAPI**
+### Terminal 1 — database and backend
 
 ```bash
 cd backend &&
@@ -112,138 +60,162 @@ docker compose up -d --wait &&
 ./.venv/Scripts/python.exe -m uvicorn app.main:app --port 8010 --reload
 ```
 
-Compose starts or reuses the PostgreSQL container on `127.0.0.1:5433` and
-waits until it is ready. The migration command applies any pending database
-updates. Wait for FastAPI to print `Application startup complete`.
-On a fresh database, run `./.venv/Scripts/python.exe -m app.db --seed`
-from `backend` once for the starter tabs, including CS Stuff and Prayer.  
-If you archived either tab, restore it in **Manage areas.**
+Docker starts or reuses PostgreSQL 17 and waits for it to become ready. The
+migration command applies pending schema updates. Wait for FastAPI to report
+`Application startup complete`.
 
-**Terminal 2 — React**
+On a fresh installation, optionally create the starting areas once from
+`backend/`.
 
 ```bash
-cd frontend && npm run dev
+./.venv/Scripts/python.exe -m app.db --seed
 ```
 
-Open [Riz Planner](http://localhost:5173), or use the **Local** URL printed
-by Vite. Keep both terminals open while using the app.
+The seed is repeat-safe. Restore archived starting areas through **Manage areas**.
 
-## Stop the app
+### Terminal 2 — frontend
 
-Press **Ctrl+C** in both terminals. To stop PostgreSQL too, run
-`docker compose stop` from `backend`. Docker keeps your data in the
-`planner_data` volume. Removing that volume deletes your saved data.
+```bash
+cd frontend
+npm run dev
+```
 
-## Private Vercel preview
+Open [the local app](http://localhost:5173), or the Local URL printed by Vite.
+Vite forwards API requests to FastAPI on port 8010. Keep both terminals open.
 
-The hosted build serves React and FastAPI from one HTTPS origin. Vite builds the
-browser files into `backend/planner-web/` and the FastAPI entrypoint
-`backend/server.py` serves them alongside `/api/…`. Hosted API responses use
-`Cache-Control: private, no-store`, and hosted FastAPI docs are disabled.
-Vercel discovers `server.py` at the backend root and installs runtime
-dependencies from `backend/requirements.txt`, the same file used locally.
-Keep that as the sole runtime dependency manifest. Vercel gives a root
-`pyproject.toml` precedence, even when it only contains tool settings.
-The hosted app can serve its generated `/assets/` files through FastAPI
-when Vercel leaves the static mount in the function to preserve middleware.
+### Stop and restart
 
-### Prepare a separate Neon database
+Press **Ctrl+C** in both terminals. To stop the database, run
+`docker compose stop` from `backend/`. Run the startup commands again next time.
+Saved records persist in Docker's `planner_data` volume. Deleting that volume
+deletes the database.
 
-1. In Neon, create a **separate project** for synthetic preview data. Choose
-   PostgreSQL 17 to match local development and a region near the Vercel
-   function region. Create an empty database named `riz_planner_preview`.
-2. In **Connect**, select that database and turn **Connection pooling** off.
-   Copy the direct TLS connection string for the role that can create and
-   update the schema. Keep the string private.
-3. From the repo root in Git Bash, run the preview migration command below.
-   It reuses the existing migrations and starter-area seed. It prompts for a
-   direct Neon URL, checks the database name, and refuses a local or pooled
-   connection. It leaves `backend/.env` alone.
+### Using the planner
+
+- **Home → Dashboard** shows today's tasks, upcoming deadlines, weekly backlog,
+  area progress, and daily tracking. Weeks run Sunday through Saturday.
+- **Home → Calendar** shows days as rows and time horizontally. Create events,
+  schedule tasks, and use the zoom controls. Select an item for details, then
+  the pencil to edit. Schedule and edit forms support phone and keyboard use.
+- A task's assigned week, planned day, due date, and scheduled blocks have
+  separate meanings. A backlog task has no planned day. Scheduling a block
+  leaves those task fields intact. Deleting a task with blocks offers a choice
+  to keep them as standalone events or delete them.
+- **Manage areas** creates, renames, recolors, archives, and restores areas.
+  Active areas provide calendar layers automatically. Restore an archived area
+  to access its calendar layer again.
+- **CS Stuff → Tasks** contains tasks and the area AI summary.
+  **NeetCode 150** contains the interactive topic map, problem suggestions,
+  editable attempts, and practice history. Python is the default language.
+  Logging an attempt marks the problem complete, with manual completion still
+  available. The practice grid counts distinct problems per day.
+- **Prayer** shares check-ins with Home and provides history and daily reminders.
+  Set the city on Home or Prayer to load prayer times. Calendar prayer markers
+  are derived from those times. Location, theme, zoom, and layer visibility
+  are browser preferences.
+
+### Optional Gemini summaries
+
+Set `GEMINI_API_KEY` and `GEMINI_MODEL` in `backend/.env`, then restart FastAPI.
+Choose a model available to your account and review its costs and data terms.
+Summaries run when requested. Notes are excluded from the summary snapshot.
+Hosted summaries additionally require `RIZ_PLANNER_ENABLE_GEMINI=1`.
+
+## Checks and CI
+
+GitHub Actions runs frontend tests and a production build, plus backend tests
+against temporary PostgreSQL, on pushes and pull requests. View results in the
+repository's **Actions** tab.
+
+Frontend checks, from the repository root.
+
+```bash
+cd frontend
+npm test
+npm run build
+```
+
+Backend checks require a separate disposable database on port 55432. These
+credentials are public test-only values matching `backend/test_support.py`.
+Run once to create the test container.
+
+```bash
+docker run --name riz-planner-tests -d \
+  -e POSTGRES_USER=planner_test \
+  -e POSTGRES_PASSWORD=disposable_test_only \
+  -e POSTGRES_DB=planner_test \
+  -p 127.0.0.1:55432:5432 postgres:17-alpine
+```
+
+Wait until `docker exec riz-planner-tests pg_isready -U planner_test -d planner_test`
+reports ready. On later sessions, reuse it with `docker start riz-planner-tests`.
+
+```bash
+cd backend
+./.venv/Scripts/python.exe -m pip install -r requirements-test.txt
+./.venv/Scripts/python.exe -m unittest discover -v
+```
+
+The test helper fixes the connection to `planner_test`, verifies the database
+and role, and applies migrations. Tests can remove test records. Keep this
+database separate from local planner, Preview, and Production data.
+
+## Hosting and data safety
+
+The Vercel project uses `backend/` as its root, includes source files outside
+that directory, and builds the React frontend with `backend/vercel.json`.
+`backend/server.py` serves the built frontend and API from one origin.
+Runtime dependencies come from `backend/requirements.txt`. Hosted API responses
+disable caching, and interactive API docs are disabled.
+
+Use separate Neon Preview and Production databases. Set each pooled
+`DATABASE_URL` as a Vercel **Secret** scoped to its corresponding environment.
+Production uses a restricted runtime role. Apply migrations separately through
+a direct TLS connection using the schema owner. Migrations are not run at
+hosted startup. Verify **Vercel Authentication → All Deployments** protection
+for the site and API on every production and preview URL before accessing
+personal records.
+
+For an empty synthetic Preview database named `riz_planner_preview`, the
+existing helper privately prompts for the direct connection and can initialize
+the schema and starter areas.
 
 ```bash
 cd backend
 winpty ./.venv/Scripts/python.exe -m app.db --preview --seed
 ```
 
-In PowerShell, run `cd backend` and then
-`& "./.venv/Scripts/python.exe" -m app.db --preview --seed`. Use the
-[local first-time setup](#first-time-setup) if the Python environment is
-missing. Paste the URL only at the hidden prompt. If the terminal can't hide
-input, use PowerShell.
+If Git Bash cannot hide input, use PowerShell and run
+`& "./.venv/Scripts/python.exe" -m app.db --preview --seed` from `backend/`.
+Use the pooled runtime connection in Vercel after initialization. Redeploy the
+appropriate environment after updating its secrets.
 
-4. In Neon **Connect**, turn **Connection pooling** back on and copy the
-   pooled TLS URL for the app. Keep the direct URL for migrations and use the
-   pooled one for FastAPI. [Neon connection pooling](https://neon.com/docs/connect/connection-pooling)
+Verify signed-out access to both `/` and `/api/tasks` requires authentication.
+Then check saved data on PC and iPhone while signed in. Health checks alone
+do not establish database connectivity. Local and hosted databases are
+independent. Local records only reach hosted storage through an explicit transfer.
 
-### Configure Vercel
+Keep credentials, local environment files, and database dumps out of Git.
+Store backups privately outside the repository and verify restores before
+moving data. Changes to hosted resources and data transfers require explicit
+authorization. Deployment protection is essential because the app currently
+has no application-level login.
 
-1. After approval to deploy, push the deployment-prep changes to a preview
-   branch on GitHub. In Vercel, select your own account or intended team before
-   choosing **Add New → Project** and importing the repo. Use the **FastAPI**
-   preset and set **Root Directory** to `backend`. In **Build and Deployment**,
-   enable **Include source files outside of the Root Directory** so the build
-   can use `frontend/`. Select **Node.js 22.x**. Python is pinned to 3.14.
-   Use the build command in `backend/vercel.json` and leave **Output Directory**
-   at the framework default.
-2. In **Settings → Deployment Protection**, select **Vercel Authentication**
-   and **All Deployments**. If possible, set that as the team default before
-   importing. Keep public exceptions, shareable access links, and automation
-   bypasses disabled. If import creates an initial deployment before these
-   settings are in place, let it build with no database credentials. Apply and
-   verify protection before adding even the synthetic database connection.
-   **Standard Protection** excludes production domains.
-   [Vercel deployment protection](https://vercel.com/docs/deployment-protection)
-3. In **Settings → Environment Variables**, enable access to **System
-   Environment Variables** so the deployed backend can detect Vercel and skip
-   local dotenv loading. Add the pooled test URL as the **Secret**
-   `DATABASE_URL` for **Preview** only. Leave **Production**
-   `DATABASE_URL` unset. Later, give Production its own database, runtime
-   role, and Production-only secret. Keep `GEMINI_API_KEY`, `GEMINI_MODEL`,
-   and `RIZ_PLANNER_ENABLE_GEMINI` unset for the first deployment. Redeploy the
-   preview after adding its database variable.
+## Roadmap
 
-### Verify access and sync with fake data
+- [x] Persistent customizable areas and shared tasks
+- [x] Dashboard, weekly backlog, and horizontal calendar
+- [x] Task scheduling, event editing, dragging, and resizing
+- [x] Prayer times, check-ins, and history
+- [x] Workout splits, nutrition logs, and activity views
+- [x] NeetCode 150, editable attempts, and practice history
+- [x] On-demand AI summaries on Home and CS Stuff Tasks
+- [x] Frontend/backend CI and isolated database tests
+- [ ] Automatic carry-forward and weekly review
+- [ ] CS spaced repetition and interview-prep functionality
+- [ ] Recurring items, custom periods, and goal tracking
+- [ ] Running logs and external fitness/nutrition integrations
+- [ ] AI summaries for additional areas
 
-1. In a signed-out private browser, visit `/` and `/api/health` on the
-   Preview URL, the production hostname, and any other assigned aliases. On
-   Preview, also visit `/api/tasks` and `/api/daily/2026-12-23`. These requests
-   should be denied or sent to sign-in without returning planner data. From
-   Git Bash, test the raw API response against each hostname using a URL from
-   the Vercel dashboard.
-
-```bash
-read -rp "Vercel HTTPS origin (no trailing slash): " planner_origin
-curl -i "$planner_origin/"
-curl -i "$planner_origin/api/tasks"
-curl -i -X POST "$planner_origin/api/tasks" -H 'Content-Type: application/json' -d '{}'
-unset planner_origin
-```
-
-   Expect the Vercel authentication response, rather than JSON from FastAPI
-   or the planner page. A `422` from the empty POST means the request reached
-   the API. If any hostname serves the planner or the API while signed out,
-   keep real data off the project. The alternatives are to fix Vercel
-   protection or add app sign-in with server-side authorization on every
-   private FastAPI route.
-2. Sign into the **same Preview URL** on your PC and iPhone with the Vercel
-   account that has project access. On your PC, add a task called
-   **Preview: read sample notes**, then schedule a block and add a fake
-   prayer check-in or nutrition entry. Refresh on your iPhone and verify the
-   records appear. Edit or complete the task on the iPhone, then refresh on
-   the PC to confirm the change persists. Browser preferences such as theme,
-   prayer location, and calendar zoom can be set separately on each device.
-3. While signed in, confirm `/api/tasks` returns the test data with a
-   `Cache-Control` header containing `no-store`, and `/docs`, `/redoc`,
-   and `/openapi.json` each return `404`. AI Summary should report that it
-   is disabled. To enable it later, review which planner fields go to
-   Google, add `GEMINI_API_KEY` as a server-side secret and `GEMINI_MODEL`
-   as configuration, and set `RIZ_PLANNER_ENABLE_GEMINI=1` in the chosen
-   environment. [Gemini data terms](https://ai.google.dev/gemini-api/terms)
-
-Keep using [Start the app](#start-the-app) for local development. The Vite
-proxy still targets local FastAPI and your local `backend/.env` still points
-to your local database. GitHub Actions still uses its disposable PostgreSQL
-service. Before transferring real records, verify signed-out protection on
-every hosted URL, pass the two-device test, back up the local database and
-rehearse restoring it to an empty local database, and get explicit approval
-for the transfer into a separate protected Production database.
+See [skills.md](skills.md) for the standing product, design, and development
+preferences used when extending the planner.
