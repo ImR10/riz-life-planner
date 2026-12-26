@@ -6,6 +6,7 @@ from typing import Annotated
 
 from .db import connect
 from .notes import router as notes_router
+from .documents import router as documents_router
 from .calendar_events import router as calendar_router
 from .cs_prep import router as cs_router
 from .daily import router as daily_router
@@ -86,7 +87,7 @@ def create_app(*, docs: bool = True) -> FastAPI:
     app.add_exception_handler(psycopg.errors.UniqueViolation, duplicate)
     app.add_exception_handler(psycopg.Error, unavailable)
     for api in (router, task_router, daily_router, prayer_router, summary_router,
-                calendar_router, cs_router, prayer_history_router, notes_router):
+                calendar_router, cs_router, prayer_history_router, notes_router, documents_router):
         app.include_router(api)
     return app
 
