@@ -6,6 +6,7 @@ import { heading, label, shift, weekLabel } from "./dates";
 import { prayerNames } from "./prayerSchedule";
 import { countCheckIns, prayerPeriod } from "./prayerHistory";
 import "./prayerPage.css";
+import AreaBanner from "./AreaBanner";
 
 // Short Qur'an excerpts and Marmaduke Pickthall's public-domain 1930 translation.
 // Each verse has links to its Arabic text and translation, and works offline.
@@ -127,7 +128,7 @@ function CheckInGrid({ period, scope, today, selected, select, editDay, records 
   );
 }
 
-export default function PrayerPage({ area, today }) {
+export default function PrayerPage({ area, today, winter }) {
   const { data, update, busy, error } = useDaily(today);
   const [scope, setScope] = useState("Week");
   const [selected, select] = useState(today);
@@ -179,10 +180,7 @@ export default function PrayerPage({ area, today }) {
 
   return (
     <div className="prayer-page" style={{ "--accent": area.color }}>
-      <div className="prayer-title">
-        <h1><Icon />{area.name}</h1>
-        <time dateTime={today}>{heading(today)}</time>
-      </div>
+      <AreaBanner {...{ area, today, winter }} />
       <div className="prayer-top">
         <div className="daily" ref={tracker} tabIndex={-1} aria-label="Prayer tracker" role="region">
           {error ? <section role="alert">Daily log unavailable. {error} <button onClick={() => update()}>Reload</button></section>

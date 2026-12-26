@@ -11,6 +11,8 @@ function shift(day, n) {
 }
 const weekday = day => parse(day).getDay();
 const sunday = day => shift(day, -weekday(day));
+// The weekly overview gives a task one position, preferring its planned day.
+export const weeklyTaskDay = task => task.planned_day || task.due_date;
 const label = (day, showYear = true) => parse(day).toLocaleDateString("en-US", {
   weekday: "short", month: "short", day: "numeric", year: showYear ? "numeric" : undefined,
 });

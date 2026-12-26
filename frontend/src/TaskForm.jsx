@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import useScrollFade from "./useScrollFade";
 import { sunday } from "./dates";
+import { rescheduleTask } from "./taskPlanning";
 
 function DeleteTaskChoices({ task, count, remove, cancel, busy, error }) {
   const [choice, setChoice] = useState("keep");
@@ -68,7 +69,11 @@ export default function TaskForm({ task, active, fixed, save, remove, cancel, bu
         <label>Date
           <input type="date" required value={day} onClick={() => setBacklog(false)}
             onChange={e => {
-              setDay(e.target.value);
+              const next = e.target.value;
+              if (task.id && next && next !== day) {
+                setDraft(old => rescheduleTask(old, next));
+              }
+              setDay(next);
               setBacklog(false);
               setValidation("");
             }} />

@@ -8,6 +8,7 @@ import AreaNav from "./AreaNav";
 import profile from "./assets/profile.png";
 import Manager, { request } from "./Manager";
 import Home from "./Home";
+import AreaBanner from "./AreaBanner";
 import HomeViews, { homeViews } from "./HomeViews";
 import "@fontsource-variable/inter";
 import "./style.css";
@@ -200,7 +201,7 @@ function App() {
         {error ? <section role="alert">{error} <button onClick={load}>Retry</button></section>
         : !rows ? <section role="status">Loading areas…</section>
         : route === "manage" ? <Manager areas={all} onSave={saved} />
-        : area?.starter_key === "prayer" ? <PrayerPage key={today} area={area} today={today} />
+        : area?.starter_key === "prayer" ? <PrayerPage key={today} area={area} today={today} winter={winter} />
         : area?.starter_key === "rivet" ? <>
           <nav className="home-views" aria-label="Rivet views">
             <a href="#rivet" aria-current={!rivetView ? "page" : undefined}>Dashboard</a>
@@ -211,6 +212,7 @@ function App() {
         : area?.starter_key === "cs" ? (
           <>
             <StudyViews current={studyView} />
+            {(studyView === "cs/neetcode" || studyView === "cs/interview") && <AreaBanner {...{ area, today, winter }} />}
             {studyView === "cs/neetcode" ? <CsPrep area={area} today={today} />
               : studyView === "cs/interview" ? <section className="cs-interview">
                 <h1>Interview Prep</h1>

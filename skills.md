@@ -71,6 +71,15 @@ only when requested. This is project guidance, rather than an installed Codex sk
   date exits backlog mode. Avoid the old separate planned-day dropdown and help text.
 - Home, area pages, and calendar represent the same stored tasks.
 - Tasks planned for the current day appear in Today's to-do as the date rolls over.
+- Today's to-do also includes unfinished tasks planned one through seven days
+  ago, with a red accent and a red relative label based on the missed planned
+  day. Hide these from that card after seven days while preserving their records.
+- Red task outlines belong only in Week at a Glance. Other cards use the
+  overdue accent and label in Today's to-do.
+- Moving a task's planned day by dragging or the task form clears its old due
+  date by default. A new deadline can be entered after changing the date.
+- Week at a Glance places each task once, preferring its planned day to its
+  due date. Calendar time blocks keep their independent task relationship.
 - Keep planned day, assigned week, due date, and scheduled time distinct.
 - Scheduling, moving, or resizing a linked block must preserve task dates,
   backlog membership, due date, and completion.

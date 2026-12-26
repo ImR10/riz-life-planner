@@ -92,27 +92,35 @@ deletes the database.
 
 ### Using the planner
 
+Today's to-do also shows unfinished tasks planned one through seven days ago.
+Their red accent and relative label refer to the missed planned day. On day
+eight they leave that card and remain saved for review. Week at a Glance keeps
+one position per task, using its planned day before its deadline. Moving a task
+to another planned day clears its old deadline by default; the edit form lets
+you enter a new deadline before saving. Calendar time blocks retain their
+existing independent scheduling behavior.
+
 - **Home → Dashboard** shows today's tasks, upcoming deadlines, weekly backlog,
-  area progress, and daily tracking. Weeks run Sunday through Saturday.
+area progress, and daily tracking. Weeks run Sunday through Saturday.
 - **Home → Calendar** shows days as rows and time horizontally. Create events,
-  schedule tasks, and use the zoom controls. Select an item for details, then
-  the pencil to edit. Schedule and edit forms support phone and keyboard use.
+schedule tasks, and use the zoom controls. Select an item for details, then
+the pencil to edit. Schedule and edit forms support phone and keyboard use.
 - A task's assigned week, planned day, due date, and scheduled blocks have
-  separate meanings. A backlog task has no planned day. Scheduling a block
-  leaves those task fields intact. Deleting a task with blocks offers a choice
-  to keep them as standalone events or delete them.
+separate meanings. A backlog task has no planned day. Scheduling a block
+leaves those task fields intact. Deleting a task with blocks offers a choice
+to keep them as standalone events or delete them.
 - **Manage areas** creates, renames, recolors, archives, and restores areas.
-  Active areas provide calendar layers automatically. Restore an archived area
-  to access its calendar layer again.
+Active areas provide calendar layers automatically. Restore an archived area
+to access its calendar layer again.
 - **CS Stuff → Tasks** contains tasks and the area AI summary.
-  **NeetCode 150** contains the interactive topic map, problem suggestions,
-  editable attempts, and practice history. Python is the default language.
-  Logging an attempt marks the problem complete, with manual completion still
-  available. The practice grid counts distinct problems per day.
+**NeetCode 150** contains the interactive topic map, problem suggestions,
+editable attempts, and practice history. Python is the default language.
+Logging an attempt marks the problem complete, with manual completion still
+available. The practice grid counts distinct problems per day.
 - **Prayer** shares check-ins with Home and provides history and daily reminders.
-  Set the city on Home or Prayer to load prayer times. Calendar prayer markers
-  are derived from those times. Location, theme, zoom, and layer visibility
-  are browser preferences.
+Set the city on Home or Prayer to load prayer times. Calendar prayer markers
+are derived from those times. Location, theme, zoom, and layer visibility
+are browser preferences.
 
 ### Optional Gemini summaries
 

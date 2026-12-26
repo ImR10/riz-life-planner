@@ -2,7 +2,7 @@
   display: flex;
   align-items: center;
 }
-.home-banner { justify-content: space-between; padding-block: 28px; }
+.home-banner { justify-content: space-between; padding-block: 28px; min-height: 140px; }
 .banner-clock {
   display: block;
   margin-top: 4px;
@@ -326,10 +326,17 @@
 .day-task[draggable="true"] { cursor: grab; }
 .day-task[draggable="true"]:active { cursor: grabbing; }
 .day-cell.day-drop-target { outline: 2px dashed var(--green); outline-offset: -2px; border-radius: 8px; }
-.day-task.task-overdue, .task-row.task-overdue { outline: 2px solid #d95360; outline-offset: -2px; border-radius: 8px; }
+.glance .day-task.task-overdue { outline: 2px solid #d95360; outline-offset: -2px; border-radius: 8px; }
+:root { --overdue: #b42338; }
+[data-theme="dark"] { --overdue: #ff8c98; }
+.task-row .missed-plan { color: var(--overdue); margin: 6px 0 0; }
+
 
 .area-banner { min-height: 140px; gap: 20px; margin-bottom: 18px; }
 .area-banner h1 { display: flex; gap: 12px; align-items: center; }
 .area-banner h1 svg, .area-banner h1 img { width: 38px; height: 38px; flex: none; }
 .area-banner h1 .ssrl-mark { width: 110px; }
+.area-notes h2 { display: flex; align-items: center; gap: 10px; }
+.area-notes h2 button { margin-left: auto; }
+.area-notes textarea { width: 100%; min-height: 420px; margin-top: 10px; resize: vertical; line-height: 1.7; }
 @media (max-width: 650px) { .area-banner { min-height: 140px; gap: 8px; } .area-banner.task-hero > div { max-width: 100%; } .area-banner h1 { font-size: 26px; } }

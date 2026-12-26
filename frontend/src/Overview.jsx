@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 import { Snowflake, Flame, ChevronRight, Grid3X3, Layers, Plus, CalendarDays } from "lucide-react";
-import { label, sunday, shift, weekLabel } from "./dates";
+import { label, sunday, shift, weekLabel, weeklyTaskDay } from "./dates";
 import { DayAgenda } from "./ItemPopover";
 
 export function PeriodPreview({ today, winter }) {
@@ -24,7 +24,7 @@ export function WeekStrip({ today, week, visible, byId, inspect, add, busy, move
   const [dragged, setDragged] = useState(null);
   const [target, setTarget] = useState(null);
   const ignoreClickUntil = useRef(0);
-  const itemsFor = date => visible.filter(task => task.planned_day === date || task.due_date === date);
+  const itemsFor = date => visible.filter(task => weeklyTaskDay(task) === date);
   function item(task, date, origin) {
     const owner = byId.get(task.area_id);
     const due = task.due_date === date;

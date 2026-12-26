@@ -4,6 +4,8 @@ import {
   Plus, Snowflake,
 } from "lucide-react";
 
+import AreaBanner from "./AreaBanner";
+import { BannerClock } from "./BannerClock";
 import Landscape from "./Landscape";
 import RegularLandscape from "./RegularLandscape";
 import TaskForm from "./TaskForm";
@@ -15,23 +17,7 @@ import Summary from "./Summary";
 import { AreaOverview, PeriodPreview, ActivityGrid, WeekStrip } from "./Overview";
 import { heading, label, relativeDay, sunday, shift, weekLabel } from "./dates";
 import { taskRequest as api } from "./taskApi";
-
-const easternTime = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/New_York",
-  hour: "numeric",
-  minute: "2-digit",
-  second: "2-digit",
-  timeZoneName: "short",
-});
-
-function BannerClock() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  return <time className="banner-clock" dateTime={now.toISOString()}>{easternTime.format(now)}</time>;
-}
+import { appearsToday, recentlyMissed, missedPlanLabel, rescheduleTask } from "./taskPlanning";
 
 function AgendaCard({ title, children }) {
   const scrollRef = useScrollFade();
@@ -83,13 +69,13 @@ export default function Home({ active, area, winter, today }) {
       notes: "", due_date: null, completed: false });
   }
 
-  function row(t, deadline, hideDueToday) {
+  function row(t, deadline, hideDueToday, carried = false) {
     const owner = byId.get(t.area_id);
-    const showPlanned = t.planned_day && (t.planned_day !== today || (deadline && area));
+    const showPlanned = !carried && t.planned_day && (t.planned_day !== today || (deadline && area));
     const showBacklog = deadline && !t.planned_day;
-    const showDue = !deadline && t.due_date && (!hideDueToday || t.due_date !== today);
+    const showDue = !carried && !deadline && t.due_date && (!hideDueToday || t.due_date !== today);
     return (
-      <div key={t.id} className={"task-row" + (!t.completed && t.planned_day && t.planned_day < today ? " task-overdue" : "")} style={{ "--accent": owner.color }}>
+      <div key={t.id} className={"task-row" + (carried ? " carried-task" : "")} style={{ "--accent": carried ? "var(--overdue)" : owner.color }}>
         <input type="checkbox" checked={t.completed} disabled={busy}
           aria-label={(t.completed ? "Reopen " : "Complete ") + t.title}
           onChange={() => change({ ...t, completed: !t.completed })} />
@@ -97,6 +83,8 @@ export default function Home({ active, area, winter, today }) {
           {deadline && <time dateTime={t.due_date} title={label(t.due_date)}>Due {relativeDay(t.due_date, today)}</time>}
           <button className="edit-title" aria-label={"View " + t.title} aria-haspopup="dialog"
             title={owner.name} disabled={busy} onClick={event => inspect(t, event.currentTarget)}>{t.title}</button>
+          {carried && <time className="missed-plan" dateTime={t.planned_day}
+            title={"Originally planned for " + label(t.planned_day)}>{missedPlanLabel(t, today)}</time>}
           {(showBacklog || showPlanned || showDue) && <div className="task-meta">
             {showPlanned && <span title={label(t.planned_day)}>Planned {relativeDay(t.planned_day, today)}</span>}
             {showBacklog && <span>Backlog · {weekLabel(t.week_start)}</span>}
@@ -110,14 +98,14 @@ export default function Home({ active, area, winter, today }) {
   }
   const planned = weekly.filter(t => t.planned_day && t.planned_day !== today)
     .sort((a, b) => a.planned_day.localeCompare(b.planned_day));
-  function panel(Symbol, title, items, empty, { deadline = false, hideDueToday = false } = {}) {
+  function panel(Symbol, title, items, empty, { deadline = false, hideDueToday = false, carry = false } = {}) {
     const Card = area ? "section" : AgendaCard;
     return (
       <Card title={area ? undefined : title}>
         <h2><Symbol />{title}<span className="count">{items.length}</span>
           {area && deadline && <small>All weeks</small>}
         </h2>
-        {items.length ? items.map(t => row(t, deadline, hideDueToday)) : <p className="quiet">{empty}</p>}
+        {items.length ? items.map(t => row(t, deadline, hideDueToday, carry && recentlyMissed(t, today))) : <p className="quiet">{empty}</p>}
       </Card>
     );
   }
@@ -125,7 +113,7 @@ export default function Home({ active, area, winter, today }) {
   const Icon = area?.icon;
   const agenda = <>
     {current || !area
-      ? panel(Clock3, area ? "Today" : "Today’s to-do", visible.filter(t => t.planned_day === today), "Nothing planned for today.", { hideDueToday: !area })
+      ? panel(Clock3, area ? "Today" : "Today’s to-do", visible.filter(t => appearsToday(t, today)), "Nothing planned for today.", { hideDueToday: !area, carry: true })
       : panel(CalendarDays, "Planned days", planned, "No tasks planned for this week.")}
     {panel(Flag, area ? "Upcoming deadlines" : "Upcoming", upcoming, "No upcoming deadlines.", { deadline: true })}
     {panel(Inbox, "Weekly backlog", weekly.filter(t => !t.planned_day), "No unplanned tasks for this week.")}
@@ -133,19 +121,11 @@ export default function Home({ active, area, winter, today }) {
   const otherDays = current && panel(CalendarDays, "Other planned days", planned, "No tasks planned for other days.");
   return (
     <>
-      <div className={area ? "hero task-hero" : "hero task-hero home-banner"} style={{ "--accent": area?.color }}>
+      {area ? <AreaBanner {...{ area, today, winter }} /> : <div className="hero task-hero home-banner">
         {winter ? <Landscape /> : <RegularLandscape />}
-        <div>
-          {area && <span className="today-label"><Icon />{label(today)}</span>}
-          <h1>{area?.name || heading(today)}</h1>
-          {!area && <BannerClock />}
-          {area && tasks && <div className="progress">
-            <progress aria-label="Weekly completion" max={weekly.length || 1} value={done} />
-            {done} of {weekly.length} {weekly.length === 1 ? "task" : "tasks"} done {current ? "this week" : "for the selected week"}
-          </div>}
-        </div>
-        {!area && <PeriodPreview today={today} winter={winter} />}
-      </div>
+        <div><h1>{heading(today)}</h1><BannerClock /></div>
+        <PeriodPreview today={today} winter={winter} />
+      </div>}
       {area?.starter_key === "fitness" && <Daily key={today + "-fitness"} today={today} fitness />}
       {!area && <Summary today={today} />}
       {area?.starter_key === "cs" && <Summary today={today} cs revision={tasks} />}
@@ -178,7 +158,7 @@ export default function Home({ active, area, winter, today }) {
             <div className="planner-column">
               <div className="agenda">{agenda}</div>
               <WeekStrip {...{ today, week, visible, byId, inspect, add, busy }}
-                move={(task, date) => change({ ...task, planned_day: date, week_start: sunday(date) })} />
+                move={(task, date) => change(rescheduleTask(task, date))} />
             </div>
             <div className="focus-column">
               <AreaOverview {...{ active, visible, weekly, today, week }} />
