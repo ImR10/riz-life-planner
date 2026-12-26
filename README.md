@@ -219,3 +219,76 @@ has no application-level login.
 
 See [skills.md](skills.md) for the standing product, design, and development
 preferences used when extending the planner.
+
+## Rivet document workspace
+
+Open **Rivet → Notes** to search, create, and open titled documents. The editor
+supports headings, bold, italic, links, nested bullet and numbered lists, and
+undo/redo. Type `/` at the beginning of a paragraph to choose a block, or use
+the toolbar. Use **Ctrl/Cmd+B**, **Ctrl/Cmd+I**, and **Ctrl/Cmd+S** for quick editing.
+Use Tab and Shift+Tab inside lists to change nesting.
+
+Edits autosave about one second after typing pauses. The header shows saving,
+saved, and failure states, with Save and Retry available. Unsaved drafts are
+kept in this browser for recovery after refresh. If browser storage is blocked
+or full, a warning appears. Browser drafts contain note text on that device and
+do not sync between devices until the server save succeeds.
+
+Revision checks prevent stale edits from silently overwriting another session.
+When a conflict occurs, keep the draft as a separate note or explicitly load
+the latest saved version. Notes remain preserved when their area is archived.
+Folders, uploads, deletion, and full revision history are deferred.
+
+### Document migration and hosted rollout
+
+Migration `012_note_documents.sql` creates `note_documents` and copies every
+nonempty legacy note into a titled document. Text is imported literally,
+including line breaks, and the original `area_notes` rows are retained.
+A unique legacy-area key prevents duplicate imports. The standard migration
+runner records the migration and does not run it again.
+
+Local startup applies pending migrations with
+`./.venv/Scripts/python.exe -m app.db` from `backend/`. Test runs use only the
+isolated `planner_test` database. Preview and Production require separate,
+explicit owner-run migration steps.
+
+Before a hosted rollout:
+
+1. Verify the target project, branch, and database. Take a fresh private backup.
+2. Review `backend/migrations/012_note_documents.sql`. Confirm migration
+   `011_area_notes.sql` and its table already exist.
+3. Test on the synthetic Preview database first.
+4. Review [the complete Production SQL transaction](docs/sql/012_note_documents_production.sql).
+   It contains the table creation, legacy-note import, runtime grants, verification,
+   and migration-ledger entry. Run the entire file together as the database owner
+   after the Production preflight and synthetic Preview migration test pass.
+   Running only the grants and ledger portion cannot create the required table.
+5. Verify the returned metadata and aggregate import counts before deploying.
+   The Production script checks the database name and stops if migration 012
+   or its table already exists. Preview requires its own database-name guard
+   and the correct Preview runtime role.
+If the migration is already recorded, inspect the existing schema and grants
+instead of rerunning its CREATE statements. An error before COMMIT should be
+followed by ROLLBACK and diagnosis.
+
+Verify imports without exposing note contents:
+
+```sql
+SELECT count(*) AS original_notes,
+       count(d.id) AS imported_notes,
+       count(*) FILTER (
+           WHERE d.body #>> '{content,0,content,0,text}' = n.content
+       ) AS exact_text_matches
+FROM public.area_notes n
+LEFT JOIN public.note_documents d ON d.legacy_area_id = n.area_id
+WHERE n.content <> '';
+```
+
+Run that comparison immediately after migration, before editing imported
+documents. All three counts should match. Also verify the runtime role can
+read, create, and update documents in Preview. Production writes should only
+be tested intentionally after deployment. Keep deployment protection enabled.
+
+The app stores Tiptap JSON in PostgreSQL. Documents have stable IDs, an area,
+title, timestamps, and revision number. Future folders and attachments can
+reference those IDs without changing task or calendar records.

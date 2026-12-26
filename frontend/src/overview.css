@@ -328,3 +328,8 @@
 .day-cell.day-drop-target { outline: 2px dashed var(--green); outline-offset: -2px; border-radius: 8px; }
 .day-task.task-overdue, .task-row.task-overdue { outline: 2px solid #d95360; outline-offset: -2px; border-radius: 8px; }
 
+.area-banner { min-height: 140px; gap: 20px; margin-bottom: 18px; }
+.area-banner h1 { display: flex; gap: 12px; align-items: center; }
+.area-banner h1 svg, .area-banner h1 img { width: 38px; height: 38px; flex: none; }
+.area-banner h1 .ssrl-mark { width: 110px; }
+@media (max-width: 650px) { .area-banner { min-height: 140px; gap: 8px; } .area-banner.task-hero > div { max-width: 100%; } .area-banner h1 { font-size: 26px; } }

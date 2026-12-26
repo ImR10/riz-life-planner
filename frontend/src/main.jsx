@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Contrast, Snowflake, Sun, Layers, Settings2, ListChecks, Route, MessageSquare } from "lucide-react";
 import { localDate } from "./dates";
@@ -16,6 +16,8 @@ import "./daily.css";
 import "./calendar.css";
 import CsPrep from "./CsPrep";
 import PrayerPage from "./PrayerPage";
+
+const AreaNotes = lazy(() => import("./AreaNotes"));
 
 const studyViews = [
   ["cs", "Tasks", ListChecks],
@@ -152,7 +154,8 @@ function App() {
   }));
   const active = all.filter(a => !a.archived);
   const studyView = route === "cs/tasks" ? "cs" : studyViews.find(([id]) => id === route)?.[0];
-  const area = active.find(a => a.slug === (studyView ? "cs" : route));
+  const rivetView = route === "rivet/notes";
+  const area = active.find(a => a.slug === (rivetView ? "rivet" : studyView ? "cs" : route));
   const page = area?.slug ?? "home";
   const homeView = Object.hasOwn(homeViews, route) ? route : "home";
   const View = area ? Home : homeViews[homeView].View;
@@ -198,6 +201,13 @@ function App() {
         : !rows ? <section role="status">Loading areas…</section>
         : route === "manage" ? <Manager areas={all} onSave={saved} />
         : area?.starter_key === "prayer" ? <PrayerPage key={today} area={area} today={today} />
+        : area?.starter_key === "rivet" ? <>
+          <nav className="home-views" aria-label="Rivet views">
+            <a href="#rivet" aria-current={!rivetView ? "page" : undefined}>Dashboard</a>
+            <a href="#rivet/notes" aria-current={rivetView ? "page" : undefined}>Notes</a>
+          </nav>
+          {rivetView ? <Suspense fallback={<section role="status">Opening notes…</section>}><AreaNotes {...{ area, today, winter }} /></Suspense> : <Home {...{ active, area, winter, today }} />}
+        </>
         : area?.starter_key === "cs" ? (
           <>
             <StudyViews current={studyView} />
